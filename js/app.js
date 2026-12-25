@@ -515,6 +515,7 @@ function showData() {
     selectedId = first ? first.id : null;
   }
   Profile.render();
+  Analysis.render();
   renderBoard();
   renderDetails();
 }
@@ -634,4 +635,5 @@ async function init() {
 Store.onStatus(showSaveStatus);
 createColumns();
 Profile.init();
+Analysis.init();
 init();

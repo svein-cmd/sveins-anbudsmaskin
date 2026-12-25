@@ -2,21 +2,6 @@
 // Everything is saved as settings in the spreadsheet through storage.js.
 
 const Profile = (() => {
-  // Common IT codes from the EU's CPV list, shown as suggestions. Other codes can be typed in.
-  const CPV_NAMES = new Map([
-    ['72000000', 'IT-tjenester'],
-    ['72200000', 'Programmering og rådgivning'],
-    ['72222300', 'Informasjonsteknologitjenester'],
-    ['72250000', 'System- og støttetjenester'],
-    ['72260000', 'Programvaretjenester'],
-    ['72300000', 'Datatjenester'],
-    ['72400000', 'Internettjenester'],
-    ['72500000', 'Datamaskinrelaterte tjenester'],
-    ['72600000', 'Datastøtte og rådgivning'],
-    ['72700000', 'Datanettverkstjenester'],
-    ['48000000', 'Programvare og informasjonssystemer'],
-    ['30200000', 'Datautstyr'],
-  ]);
   const COUNTRIES = [
     ['NOR', 'Norge'],
     ['SWE', 'Sverige'],
@@ -69,24 +54,32 @@ const Profile = (() => {
     $(`${name}-message`).textContent = text;
   }
 
-  function addItems(name, text) {
+  // Adds one or more items to a list. Returns a message if something is wrong, otherwise ''.
+  function add(name, text) {
     const list = LISTS[name];
     const parts = text.split(list.split).map((part) => part.trim()).filter(Boolean);
-    if (!parts.length) return false;
-    const items = [...Store.profile()[name]];
+    if (!parts.length) return 'Skriv inn et ord først.';
+    const before = Store.profile()[name];
+    const items = [...before];
     try {
       parts.map(list.parse).forEach((item) => {
         if (!items.some((other) => same(other, item))) items.push(item);
       });
     } catch (err) {
-      showMessage(name, err.message);
-      return false;
+      return err.message;
     }
-    const isNew = items.length > Store.profile()[name].length;
-    showMessage(name, isNew ? '' : 'Ligger allerede i listen.');
-    if (isNew) Store.saveProfile({ [name]: items });
+    if (items.length > before.length) Store.saveProfile({ [name]: items });
+    showMessage(name, items.length > before.length ? '' : 'Ligger allerede i listen.');
     renderList(name);
-    return true;
+    return '';
+  }
+
+  // Used by the forms. Returns true when the input can be cleared.
+  function addItems(name, text) {
+    if (!text.trim()) return false;
+    const error = add(name, text);
+    if (error) showMessage(name, error);
+    return !error;
   }
 
   function removeItem(name, item) {
@@ -115,7 +108,7 @@ const Profile = (() => {
   }
 
   function renderCpvSuggestions(chosen) {
-    const codes = [...CPV_NAMES.keys()].filter((code) => !chosen.includes(code));
+    const codes = [...CPV_NAMES.keys()].slice(0, CPV_COMMON).filter((code) => !chosen.includes(code));
     $('cpv-suggestions').replaceChildren(...codes.map((code) => {
       const button = el('button', 'chip', `+ ${LISTS.cpv.label(code)}`);
       button.type = 'button';
@@ -165,6 +158,8 @@ const Profile = (() => {
   }
 
   return {
+    add,
+
     init() {
       Object.keys(LISTS).forEach((name) => {
         $(`${name}-form`).addEventListener('submit', (event) => {

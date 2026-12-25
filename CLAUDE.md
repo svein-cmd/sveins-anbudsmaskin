@@ -27,6 +27,8 @@ uklarheter er avklart og Svein har sagt ja til en plan.
   Fanen `MineData` har én rad per anbud, og `Innstillinger` én rad per valg,
   der søkeprofilen ligger som lister. Ikke legg konfidensiell
   informasjon fra Basis der (for eksempel priser, tilbudstekst eller kundedata).
+- `apps-script/Code.gs` er koden i Google Apps Script. Den limes inn for hånd, så si fra til Svein
+  hver gang den endres (se `docs/fase-4.md`).
 - Google Apps Script henter anbud hver morgen, skriver til arket og sender e-post.
 - API-nøkler, søkeprofil og anbudsdata skal aldri ligge i repoet eller på nettsiden.
   Repoet skal være offentlig, fordi vi bruker gratis GitHub Pages.

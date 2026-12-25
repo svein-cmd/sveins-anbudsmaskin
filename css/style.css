@@ -366,6 +366,32 @@ select {
 .check { display: flex; align-items: center; gap: 8px; }
 .check input { accent-color: var(--teal); width: 16px; height: 16px; }
 
+/* AI analysis and suggestions */
+.analysis-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.analysis-line .link-btn { margin-left: auto; font-size: 12px; color: var(--muted); }
+.analysis-status { flex: 1 1 240px; margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.analysis-status:empty { display: none; }
+.analysis-status.is-error { color: #a93226; }
+.spinner-small { flex: none; width: 18px; height: 18px; border-width: 3px; }
+.analysis-box { padding: 12px 14px; background: var(--bg); border-radius: 8px; font-size: 14px; }
+.analysis-box .field-label { display: block; margin-top: 0; }
+.analysis-box .hint { margin-top: 8px; }
+.analysis-box a { color: var(--teal-dark); }
+.analysis-box p { margin: 0 0 8px; }
+.analysis-box summary { font-size: 13px; color: var(--muted); cursor: pointer; }
+.analysis-box ul { margin: 6px 0 0; padding-left: 20px; font-size: 13px; overflow-wrap: anywhere; }
+.analysis-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.suggestion-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; }
+.suggestion-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.suggestion-header h3 { margin: 0; font-size: 14px; }
+.suggestion-header .link-btn { font-size: 13px; color: var(--teal-dark); }
+.suggestion-list { margin: 6px 0 0; padding: 0; list-style: none; }
+.suggestion { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 6px; padding: 7px 0; border-top: 1px solid var(--border); }
+.suggestion-word { min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+input.suggestion-word { width: 100%; font-weight: 600; padding: 4px 6px; margin-left: -6px; border-color: transparent; background: none; }
+input.suggestion-word:hover { border-color: var(--border); }
+.suggestion-reason { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+
 /* ---------- Sign-in ---------- */
 .screen { display: none; }
 body:not([data-screen="app"]) .app-view { display: none; }
@@ -494,7 +520,7 @@ body[data-screen="error"] .error-screen { display: flex; }
   .brand-title { font-size: 16px; white-space: normal; }
   .header-actions { flex-direction: column; align-items: flex-end; }
   .app-main { padding: 12px; }
-  .board, .profile-grid { grid-template-columns: minmax(0, 1fr); }
+  .board, .profile-grid, .suggestion-groups { grid-template-columns: minmax(0, 1fr); }
   .board .column { height: auto; min-height: 0; max-height: 60vh; }
   .toolbar input { width: 100%; }
   .last-fetched { margin-left: 0; width: 100%; }
