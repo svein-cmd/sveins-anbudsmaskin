@@ -1,9 +1,8 @@
 # Fase 0: sjekkliste
 
 ## Svein
-- [ ] IT i Basis tillater Google Cloud-prosjekt med OAuth på basis.no-kontoen
-- [ ] IT i Basis tillater Google Apps Script (daglig kjøring, Sheets, e-post, eksterne kall)
-- [ ] IT i Basis tillater Claude API til analyse av egne, åpne nettsider
+- [x] Velge konto: privat Google-konto, som i Task Manager (erstatter jobbkontoen)
+- [ ] Avklare med Basis at egne anbudsnotater kan ligge på en privat konto
 - [ ] Finne 3–5 anbud som passer for Basis, og et par som ikke gjør det
       (ikke legg listen i repoet)
 - [x] Velge: offentlig repo med gratis GitHub Pages
@@ -21,7 +20,7 @@
 
 ## Sammen
 - [ ] Test-script i Apps Script: hente ett anbud, skrive til et ark, sende én e-post
-- [ ] Google-innlogging med basis.no-kontoen
+- [ ] Google-innlogging med den private kontoen (gjøres i fase 3)
 
 ## Funn
 

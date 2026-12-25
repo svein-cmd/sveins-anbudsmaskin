@@ -1,6 +1,6 @@
 # Fase 1: utseende med eksempeldata
 
-**Status:** Slått sammen med `main`. Legges ut på GitHub Pages.
+**Status:** Slått sammen med `main`. Live på GitHub Pages.
 
 Målet er å se og klikke seg rundt i appen før vi kobler på ekte data. Ingenting lagres.
 

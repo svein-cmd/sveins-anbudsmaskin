@@ -16,8 +16,13 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 - Ren HTML, CSS og JavaScript på GitHub Pages, uten byggesteg.
 - Gjenbruk innlogging og datalag fra `svein-cmd/task-manager` (`js/auth.js`, `js/storage.js`).
   Bruk egne navn i `localStorage` (ikke `tm.`), så appene ikke blander data.
-- Jeg logger inn med Google-kontoen min hos basis.no. Bare jeg bruker appen nå.
-- Data lagres i et eget Google Sheet på den kontoen.
+- Jeg logger inn med min private Google-konto, som i Task Manager. Bare jeg bruker appen nå.
+- Bruk samme Google Cloud-prosjekt og klient-ID som Task Manager. Begge appene ligger på
+  `https://svein-cmd.github.io`, så adressen er allerede godkjent der.
+- Utlogging skal bare glemme tokenet i denne appen. Ikke kall `revoke` slik Task Manager
+  gjør, for det kan også trekke tilbake tilgangen til den andre appen.
+- Data lagres i et eget Google Sheet på den private kontoen. Ikke legg konfidensiell
+  informasjon fra Basis der (for eksempel priser, tilbudstekst eller kundedata).
 - Google Apps Script henter anbud hver morgen, skriver til arket og sender e-post.
 - API-nøkler, søkeprofil og anbudsdata skal aldri ligge i repoet eller på nettsiden.
   Repoet skal være offentlig, fordi vi bruker gratis GitHub Pages.
@@ -59,7 +64,7 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 
 ## Faser
 
-0. Test at Doffin, TED, innlogging og Apps Script fungerer med jobbkontoen.
+0. Test at Doffin, TED, innlogging og Apps Script fungerer med den private kontoen.
 1. Utseende med eksempeldata.
 2. Kanban-tavle og detaljer.
 3. Google-innlogging og Google Sheet.
