@@ -6,7 +6,7 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body data-screen="loading">
   <!-- Shown while loading -->
@@ -57,7 +57,7 @@
         <button type="button" class="btn btn-secondary" id="signout">Logg ut</button>
       </div>
     </header>
-    <div class="demo-banner">Anbudene er oppdiktede frem til fase 5. Det du gjør på tavlen, lagres i Google-arket ditt.</div>
+    <div class="demo-banner">Anbudene er oppdiktede frem til fase 5. Det du gjør, lagres i Google-arket ditt.</div>
 
     <!-- Page: board -->
     <main class="app-main" id="page-board">
@@ -95,40 +95,55 @@
     <main class="app-main" id="page-profile" hidden>
       <div class="profile-grid">
         <section class="panel wide">
-          <div class="panel-header"><h2>Nettsider</h2><span class="tag">Søkeprofilen kan endres fra fase 4</span></div>
-          <p class="hint">Legg inn nettsiden til bedriften. Appen finner tjenestene dere leverer og foreslår søkeord. Ingenting brukes før du har godkjent det.</p>
-          <div class="inline-form">
-            <input type="url" placeholder="https://www.dinbedrift.no" aria-label="Nettadresse" disabled>
-            <button type="button" class="btn btn-primary" disabled>Analyser nettside</button>
+          <div class="panel-header">
+            <h2>Nettsider</h2>
+            <button type="button" class="btn btn-primary btn-small" disabled title="Kommer i neste del av fase 4">Analyser nettsider</button>
           </div>
+          <p class="hint">Legg inn nettsidene til bedriften. Snart kan appen lese dem og foreslå søkeord. Ingenting brukes før du har godkjent det.</p>
+          <div class="tags" id="websites-list"></div>
+          <form class="inline-form" id="websites-form">
+            <input type="text" id="websites-input" placeholder="www.dinbedrift.no" aria-label="Ny nettadresse" autocomplete="off">
+            <button type="submit" class="btn btn-secondary">Legg til</button>
+          </form>
+          <p class="form-message" id="websites-message" role="alert"></p>
         </section>
         <section class="panel">
           <div class="panel-header"><h2>Nøkkelord</h2></div>
-          <p class="hint">Gir poeng når de finnes i et anbud.</p>
-          <div class="tags" id="words-included"></div>
-          <div class="inline-form">
-            <input type="text" placeholder="Nytt nøkkelord…" aria-label="Nytt nøkkelord" disabled>
-            <button type="button" class="btn btn-secondary" disabled>Legg til</button>
-          </div>
+          <p class="hint">Gir poeng når de finnes i et anbud. Skill flere ord med komma.</p>
+          <div class="tags" id="included-list"></div>
+          <form class="inline-form" id="included-form">
+            <input type="text" id="included-input" placeholder="Nytt nøkkelord…" aria-label="Nytt nøkkelord" autocomplete="off">
+            <button type="submit" class="btn btn-secondary">Legg til</button>
+          </form>
+          <p class="form-message" id="included-message" role="alert"></p>
         </section>
         <section class="panel">
           <div class="panel-header"><h2>Ord som utelukkes</h2></div>
           <p class="hint">Anbud med disse ordene tas ikke med.</p>
-          <div class="tags" id="words-excluded"></div>
-          <div class="inline-form">
-            <input type="text" placeholder="Nytt ord…" aria-label="Nytt ord som utelukkes" disabled>
-            <button type="button" class="btn btn-secondary" disabled>Legg til</button>
-          </div>
+          <div class="tags" id="excluded-list"></div>
+          <form class="inline-form" id="excluded-form">
+            <input type="text" id="excluded-input" placeholder="Nytt ord…" aria-label="Nytt ord som utelukkes" autocomplete="off">
+            <button type="submit" class="btn btn-secondary">Legg til</button>
+          </form>
+          <p class="form-message" id="excluded-message" role="alert"></p>
         </section>
         <section class="panel">
           <div class="panel-header"><h2>CPV-koder</h2></div>
-          <p class="hint">EUs kategorier for anbud.</p>
-          <div class="tags" id="words-cpv"></div>
+          <p class="hint">EUs kategorier for anbud. Velg gjerne flere, for hvert anbud er merket med bestemte koder.</p>
+          <div class="tags" id="cpv-list"></div>
+          <form class="inline-form" id="cpv-form">
+            <input type="text" id="cpv-input" placeholder="8 sifre, f.eks. 72000000" aria-label="Ny CPV-kode" autocomplete="off">
+            <button type="submit" class="btn btn-secondary">Legg til</button>
+          </form>
+          <p class="form-message" id="cpv-message" role="alert"></p>
+          <div class="field-label" id="cpv-suggestions-label">Vanlige koder for IT</div>
+          <div class="tags" id="cpv-suggestions"></div>
         </section>
         <section class="panel">
           <div class="panel-header"><h2>Land</h2></div>
-          <label class="check"><input type="checkbox" checked disabled> Norge</label>
-          <label class="check"><input type="checkbox" disabled> Resten av Europa</label>
+          <p class="hint">Hvor oppdragsgiveren holder til.</p>
+          <div class="countries" id="countries"></div>
+          <p class="form-message" id="countries-message" role="alert"></p>
         </section>
         <section class="panel wide">
           <div class="panel-header">
@@ -186,11 +201,12 @@
   </dialog>
 
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="vendor/Sortable.min.js?v=4"></script>
-  <script src="js/sample-data.js?v=4"></script>
-  <script src="js/config.js?v=4"></script>
-  <script src="js/auth.js?v=4"></script>
-  <script src="js/storage.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="vendor/Sortable.min.js?v=5"></script>
+  <script src="js/sample-data.js?v=5"></script>
+  <script src="js/config.js?v=5"></script>
+  <script src="js/auth.js?v=5"></script>
+  <script src="js/storage.js?v=5"></script>
+  <script src="js/profile.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>

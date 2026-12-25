@@ -1,11 +1,5 @@
-// Made-up tenders for phase 1. Buyers and tenders do not exist.
+// Made-up tenders until phase 5. Buyers and tenders do not exist.
 // Deadlines are given as days from today, so the demo always looks current.
-
-const SAMPLE_PROFILE = {
-  included: ['Microsoft 365', 'skytjenester', 'IT-drift', 'systemutvikling', 'integrasjon', 'IT-konsulent', 'cloud services', 'managed services'],
-  excluded: ['bygg og anlegg', 'renhold', 'medisinsk utstyr'],
-  cpv: ['72000000 IT-tjenester', '72222300 Informasjonsteknologi', '72260000 Programvaretjenester', '48000000 Programvare og systemer'],
-};
 
 const SAMPLE_TENDERS = (() => {
   // status, title, buyer, place, value in NOK (null = unknown), days to deadline, score, source, matches, extra
