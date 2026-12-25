@@ -30,7 +30,7 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 - `apps-script/Code.gs` er koden i Google Apps Script. Den limes inn for hånd, så si fra til Svein
   hver gang den endres (se `docs/fase-4.md`).
 - Google Apps Script henter anbud hver morgen, skriver til arket og sender e-post. Bare Apps Script
-  skriver til fanene `Anbud` og `Status`. Appen leser dem bare.
+  skriver til fanene `Anbud`, `Status` og `Vurderinger`. Appen leser dem bare.
 - API-nøkler, søkeprofil og anbudsdata skal aldri ligge i repoet eller på nettsiden.
   Repoet skal være offentlig, fordi vi bruker gratis GitHub Pages.
 

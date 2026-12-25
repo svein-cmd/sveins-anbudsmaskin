@@ -6,7 +6,7 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=11">
+  <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body data-screen="loading">
   <!-- Shown while loading -->
@@ -149,6 +149,11 @@
           <p class="form-message" id="suggestions-message" role="alert"></p>
           <div class="suggestion-groups" id="suggestion-groups"></div>
         </section>
+        <section class="panel wide">
+          <div class="panel-header"><h2>Om bedriften</h2></div>
+          <p class="hint">Brukes når AI vurderer et anbud. Skriv kort hva dere leverer, hvor store dere er, hvor dere holder til, og hvilke sertifiseringer dere har. Ikke skriv priser, kundedata eller annet fortrolig. Teksten sendes til Claude.</p>
+          <textarea id="about-company" rows="5" maxlength="3000" aria-label="Om bedriften"></textarea>
+        </section>
         <section class="panel">
           <div class="panel-header"><h2>Nøkkelord</h2></div>
           <p class="hint">Gir poeng når de finnes i et anbud. Skill flere ord med komma. Endringer i søkeprofilen gjelder fra neste henting.</p>
@@ -245,15 +250,16 @@
   </dialog>
 
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="vendor/Sortable.min.js?v=11"></script>
-  <script src="js/config.js?v=11"></script>
-  <script src="js/auth.js?v=11"></script>
-  <script src="js/storage.js?v=11"></script>
-  <script src="js/script-api.js?v=11"></script>
-  <script src="js/cpv.js?v=11"></script>
-  <script src="js/profile.js?v=11"></script>
-  <script src="js/analysis.js?v=11"></script>
-  <script src="js/resize.js?v=11"></script>
-  <script src="js/app.js?v=11"></script>
+  <script src="vendor/Sortable.min.js?v=12"></script>
+  <script src="js/config.js?v=12"></script>
+  <script src="js/auth.js?v=12"></script>
+  <script src="js/storage.js?v=12"></script>
+  <script src="js/script-api.js?v=12"></script>
+  <script src="js/cpv.js?v=12"></script>
+  <script src="js/profile.js?v=12"></script>
+  <script src="js/analysis.js?v=12"></script>
+  <script src="js/resize.js?v=12"></script>
+  <script src="js/assess.js?v=12"></script>
+  <script src="js/app.js?v=12"></script>
 </body>
 </html>

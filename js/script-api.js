@@ -1,6 +1,13 @@
 // The connection to our Google Apps Script (see apps-script/Code.gs), used for everything the
 // browser cannot do itself: fetching tenders, reading websites and asking Claude.
 
+const KRONER_PER_DOLLAR = 10; // rough rate, only used to show about what AI costs
+
+function formatCost(dollars) {
+  const number = (value, digits) => value.toLocaleString('nb-NO', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${number(Math.max(dollars, 0.01), 2)} dollar, rundt ${number(Math.max(dollars * KRONER_PER_DOLLAR, 0.1), 1)} kr`;
+}
+
 const Script = (() => {
   const TIMEOUT_MS = 5 * 60 * 1000;
 

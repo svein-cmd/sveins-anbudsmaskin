@@ -20,10 +20,11 @@ const Store = (() => {
     MineData: ['id', 'status', 'order', 'result', 'notes', 'checklist', 'removed'],
     Innstillinger: ['navn', 'verdi'],
   };
-  // Written by Apps Script (see writeTenders and writeStatus in apps-script/Code.gs)
+  // Written by Apps Script (see writeTenders, writeStatus and saveAssessment in apps-script/Code.gs)
   const SCRIPT_TABS = {
     Anbud: ['id', 'tittel', 'oppdragsgiver', 'frist', 'poeng', 'data'],
     Status: ['navn', 'verdi'],
+    Vurderinger: ['id', 'tittel', 'data'],
   };
   // The search profile is saved as lists in "Innstillinger": { name in the app: name in the sheet }
   const PROFILE_NAMES = {
@@ -34,6 +35,7 @@ const Store = (() => {
   let spreadsheetId = null;
   let userData = {}; // { [tenderId]: { status, order, result, notes, checklist, removed } }
   let tenderRows = []; // the tenders as Apps Script saved them
+  let assessments = {}; // { [tenderId]: the AI assessment }
   let fetchStatus = null; // { fetchedAt, added, total, isLimited, errors: { [source]: message } }
   let settings = {}; // { sort, emailFrequency, emailDay, and the search profile }
   let pending = emptyChanges(); // not sent yet
@@ -234,11 +236,31 @@ const Store = (() => {
     };
   }
 
+  function toAssessment(saved) {
+    if (!saved || !saved.fit) return null;
+    return {
+      fit: String(saved.fit),
+      fitReason: String(saved.fitReason || ''),
+      summary: String(saved.summary || ''),
+      requirements: list(saved.requirements),
+      strengths: list(saved.strengths),
+      risks: list(saved.risks),
+      checkFirst: list(saved.checkFirst),
+      madeAt: String(saved.madeAt || ''),
+      isComplete: saved.isComplete === true,
+    };
+  }
+
   async function readAll() {
-    const [dataRows, settingRows, savedTenders, statusRows] = await readTabs(['MineData', 'Innstillinger', 'Anbud', 'Status']);
+    const [dataRows, settingRows, savedTenders, statusRows, assessmentRows] = await readTabs(['MineData', 'Innstillinger', 'Anbud', 'Status', 'Vurderinger']);
     tenderRows = rowsToObjects(savedTenders).map(toTender).filter(Boolean);
     const statusRow = rowsToObjects(statusRows).find((row) => row.navn === 'henting');
     fetchStatus = statusRow ? parseObject(statusRow.verdi) : null;
+    assessments = {};
+    rowsToObjects(assessmentRows).forEach((row) => {
+      const assessment = toAssessment(parseObject(row.data));
+      if (row.id && assessment) assessments[row.id] = assessment;
+    });
     const unsaved = merge(sending, pending);
     userData = {};
     rowsToObjects(dataRows).filter((row) => row.id).forEach((row) => { userData[row.id] = rowToUserData(row); });
@@ -359,6 +381,14 @@ const Store = (() => {
     },
 
     fetchStatus: () => fetchStatus,
+
+    // The AI assessment of a tender, or null. Apps Script has saved it in the spreadsheet already.
+    assessment: (id) => assessments[id] || null,
+    setAssessment(id, saved) {
+      const assessment = toAssessment(saved);
+      if (assessment) assessments[id] = assessment;
+    },
+
     spreadsheetId: () => spreadsheetId,
 
     // changes: { [tenderId]: { field: value } }

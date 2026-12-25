@@ -194,12 +194,15 @@ const Profile = (() => {
       $('email-frequency').addEventListener('change', saveEmail);
       $('email-day').addEventListener('change', saveEmail);
       $('email-test').addEventListener('click', sendTestEmail);
+      $('about-company').addEventListener('input', () => Store.saveSettings({ omBedriften: $('about-company').value }));
     },
 
     render() {
       Object.keys(LISTS).forEach(renderList);
       renderCountries();
       renderEmail();
+      // Do not replace the text while you are writing it
+      if (document.activeElement !== $('about-company')) $('about-company').value = Store.settings().omBedriften || '';
     },
   };
 })();

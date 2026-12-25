@@ -3,7 +3,6 @@
 // lets you approve, edit or reject each suggestion. Nothing is used before it is approved.
 
 const Analysis = (() => {
-  const KRONER_PER_DOLLAR = 10; // rough rate, only used to show about what it costs
   // The groups of suggestions: which list in the profile each of them is added to
   const GROUPS = [
     { title: 'Nøkkelord på norsk', list: 'included', from: 'keywords', filter: (item) => item.language !== 'en' },
@@ -55,8 +54,6 @@ const Analysis = (() => {
     $('script-url').focus();
   }
 
-  const number = (value, digits) => value.toLocaleString('nb-NO', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const cost = (dollars) => `${number(Math.max(dollars, 0.01), 2)} dollar, rundt ${number(Math.max(dollars * KRONER_PER_DOLLAR, 0.1), 1)} kr`;
   const shortUrl = (url) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 
   // ---------- The steps ----------
@@ -90,7 +87,7 @@ const Analysis = (() => {
       const { pages, failed, dollars } = await Script.call('read', { websites, cpv: [...CPV_NAMES] });
       pagesToAnalyze = pages;
       $('analysis-pages').replaceChildren(...pages.map((page) => el('li', '', shortUrl(page.url))));
-      $('analysis-cost').textContent = `Analysen koster omtrent ${cost(dollars)}.`;
+      $('analysis-cost').textContent = `Analysen koster omtrent ${formatCost(dollars)}.`;
       const count = pages.length === 1 ? 'Leste 1 side.' : `Leste ${pages.length} sider.`;
       showStatus(failed.length ? `${count} Fikk ikke lest: ${failed.map(shortUrl).join(', ')}.` : count);
     });
@@ -103,7 +100,7 @@ const Analysis = (() => {
       const clean = cleanSuggestions(suggestions);
       saveSuggestions(clean);
       const total = countSuggestions(clean);
-      showStatus(`Ferdig. Det kostet omtrent ${cost(dollars)}. ${total ? 'Gå gjennom forslagene under.' : 'Ingen nye forslag: alt ligger allerede i profilen.'}`);
+      showStatus(`Ferdig. Det kostet omtrent ${formatCost(dollars)}. ${total ? 'Gå gjennom forslagene under.' : 'Ingen nye forslag: alt ligger allerede i profilen.'}`);
       renderSuggestions();
     });
   }
