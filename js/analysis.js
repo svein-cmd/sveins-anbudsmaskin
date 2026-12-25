@@ -3,7 +3,6 @@
 // lets you approve, edit or reject each suggestion. Nothing is used before it is approved.
 
 const Analysis = (() => {
-  const TIMEOUT_MS = 3 * 60 * 1000;
   const KRONER_PER_DOLLAR = 10; // rough rate, only used to show about what it costs
   // The groups of suggestions: which list in the profile each of them is added to
   const GROUPS = [
@@ -15,49 +14,6 @@ const Analysis = (() => {
 
   let pagesToAnalyze = null; // read, and waiting for you to accept the price
   let isBusy = false;
-
-  // ---------- Talking to Apps Script ----------
-
-  function parseScriptUrl(text) {
-    const url = text.trim();
-    // Your sign-in is sent to this address, so only accept Google's own Apps Script addresses
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
-      throw new Error('Adressen skal begynne med https://script.google.com/macros/s/ og slutte med /exec.');
-    }
-    return url;
-  }
-
-  function scriptUrl() {
-    try {
-      return parseScriptUrl(Store.settings().appsScript || '');
-    } catch (err) {
-      return null;
-    }
-  }
-
-  async function call(url, action, data = {}) {
-    const token = await Auth.getToken();
-    let result;
-    try {
-      // Sent as plain text: Apps Script cannot answer the extra check browsers do for JSON
-      const response = await fetch(url, {
-        method: 'POST',
-        credentials: 'omit',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...data, action, token }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      result = await response.json();
-    } catch (err) {
-      console.error(err);
-      if (err.name === 'TimeoutError') throw new Error('Apps Script svarte ikke i tide. Prøv igjen.');
-      throw new Error(navigator.onLine
-        ? 'Fikk ikke kontakt med Apps Script. Sjekk adressen, og at «Hvem har tilgang» står på «Alle».'
-        : 'Du er uten nett. Koble til og prøv igjen.');
-    }
-    if (!result.ok) throw new Error(result.error || 'Apps Script svarte med en ukjent feil.');
-    return result;
-  }
 
   // ---------- Status and buttons ----------
 
@@ -89,7 +45,7 @@ const Analysis = (() => {
     $('script-save').disabled = isBusy;
     $('analysis-spinner').hidden = !isBusy;
     $('analysis-confirm').hidden = !pagesToAnalyze;
-    $('script-change').hidden = !scriptUrl();
+    $('script-change').hidden = !Script.url();
   }
 
   function showSetup(isOpen) {
@@ -108,8 +64,8 @@ const Analysis = (() => {
   function saveScriptUrl(event) {
     event.preventDefault();
     run('Tester koblingen…', async () => {
-      const url = parseScriptUrl($('script-url').value);
-      const { hasKey } = await call(url, 'ping');
+      const url = Script.parseUrl($('script-url').value);
+      const { hasKey } = await Script.call('ping', {}, url);
       Store.saveSettings({ appsScript: url });
       showSetup(false);
       if (hasKey) showStatus('Koblingen virker, og Claude-nøkkelen er på plass. Trykk «Analyser nettsider».');
@@ -118,7 +74,7 @@ const Analysis = (() => {
   }
 
   function readPages() {
-    if (!scriptUrl()) {
+    if (!Script.url()) {
       showStatus('Koble til Apps Script først. Det gjør du bare én gang.');
       showSetup(true);
       return;
@@ -131,7 +87,7 @@ const Analysis = (() => {
     }
     pagesToAnalyze = null;
     run('Leser nettsidene. Dette koster ingenting…', async () => {
-      const { pages, failed, dollars } = await call(scriptUrl(), 'read', { websites, cpv: [...CPV_NAMES] });
+      const { pages, failed, dollars } = await Script.call('read', { websites, cpv: [...CPV_NAMES] });
       pagesToAnalyze = pages;
       $('analysis-pages').replaceChildren(...pages.map((page) => el('li', '', shortUrl(page.url))));
       $('analysis-cost').textContent = `Analysen koster omtrent ${cost(dollars)}.`;
@@ -142,7 +98,7 @@ const Analysis = (() => {
 
   function analyze() {
     run('Claude leser tekstene og lager forslag. Det tar opptil ett minutt…', async () => {
-      const { suggestions, dollars } = await call(scriptUrl(), 'analyze', { pages: pagesToAnalyze, cpv: [...CPV_NAMES] });
+      const { suggestions, dollars } = await Script.call('analyze', { pages: pagesToAnalyze, cpv: [...CPV_NAMES] });
       pagesToAnalyze = null;
       const clean = cleanSuggestions(suggestions);
       saveSuggestions(clean);

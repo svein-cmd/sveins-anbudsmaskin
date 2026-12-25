@@ -20,7 +20,7 @@
 
 ## Sammen
 - [ ] Test-script i Apps Script: hente ett anbud, skrive til et ark, sende én e-post
-- [ ] Google-innlogging med den private kontoen (gjøres i fase 3)
+- [x] Google-innlogging med den private kontoen (gjøres i fase 3)
 
 ## Funn
 
@@ -45,6 +45,10 @@ I et utvalg på 100 norske:
 - Et søk gir tilgang til maks 1000 treff.
 - `download/{id}` gir hele kunngjøringen som XML. Den stoppet med 429 etter omtrent
   10 nedlastinger i minuttet. Følg `Retry-After`, og last bare ned nye anbud.
+
+**Oppdatert i fase 5:** Doffin-søket tar også med overordnede CPV-koder. Flere sider på 100 treff kan gi
+duplikater og hull, men én side på 1000 er komplett. TED må sorteres på `publication-number`, for
+sortering på dato hopper over noen treff mellom sidene.
 
 **Duplikater:** `ContractFolderID` i XML-en fra Doffin er den samme som
 `procedure-identifier` i TED. I et utvalg på 15 hadde alle ID, og 14 ble funnet i TED.

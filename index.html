@@ -6,7 +6,7 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body data-screen="loading">
   <!-- Shown while loading -->
@@ -57,7 +57,7 @@
         <button type="button" class="btn btn-secondary" id="signout">Logg ut</button>
       </div>
     </header>
-    <div class="demo-banner">Anbudene er oppdiktede frem til fase 5. Det du gjør, lagres i Google-arket ditt.</div>
+    <div class="notice" id="notice" role="status" hidden></div>
 
     <!-- Page: board -->
     <main class="app-main" id="page-board">
@@ -83,6 +83,7 @@
           <option value="manual">Sorter: Egen rekkefølge</option>
         </select>
         <button type="button" class="btn btn-secondary btn-small" id="clear-filters" hidden>Nullstill filter</button>
+        <button type="button" class="btn btn-secondary btn-small" id="fetch">Hent nå</button>
         <span class="last-fetched" id="toolbar-status" aria-live="polite"></span>
       </div>
 
@@ -144,7 +145,7 @@
         </section>
         <section class="panel">
           <div class="panel-header"><h2>Nøkkelord</h2></div>
-          <p class="hint">Gir poeng når de finnes i et anbud. Skill flere ord med komma.</p>
+          <p class="hint">Gir poeng når de finnes i et anbud. Skill flere ord med komma. Endringer i søkeprofilen gjelder fra neste henting.</p>
           <div class="tags" id="included-list"></div>
           <form class="inline-form" id="included-form">
             <input type="text" id="included-input" placeholder="Nytt nøkkelord…" aria-label="Nytt nøkkelord" autocomplete="off">
@@ -236,14 +237,14 @@
   </dialog>
 
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="vendor/Sortable.min.js?v=6"></script>
-  <script src="js/sample-data.js?v=6"></script>
-  <script src="js/config.js?v=6"></script>
-  <script src="js/auth.js?v=6"></script>
-  <script src="js/storage.js?v=6"></script>
-  <script src="js/cpv.js?v=6"></script>
-  <script src="js/profile.js?v=6"></script>
-  <script src="js/analysis.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="vendor/Sortable.min.js?v=7"></script>
+  <script src="js/config.js?v=7"></script>
+  <script src="js/auth.js?v=7"></script>
+  <script src="js/storage.js?v=7"></script>
+  <script src="js/script-api.js?v=7"></script>
+  <script src="js/cpv.js?v=7"></script>
+  <script src="js/profile.js?v=7"></script>
+  <script src="js/analysis.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>
