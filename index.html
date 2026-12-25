@@ -6,7 +6,7 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=8">
+  <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body data-screen="loading">
   <!-- Shown while loading -->
@@ -88,6 +88,8 @@
       </div>
 
       <section class="board" id="board" aria-label="Anbudstavle"></section>
+      <div class="resizer resizer-bottom" id="board-bottom" role="separator" aria-orientation="horizontal" tabindex="0"
+        aria-label="Endre høyden på tavlen" title="Dra for å endre høyden. Dobbeltklikk for å nullstille."></div>
 
       <section class="panel" id="details" aria-label="Detaljer"></section>
     </main>
@@ -237,14 +239,15 @@
   </dialog>
 
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="vendor/Sortable.min.js?v=8"></script>
-  <script src="js/config.js?v=8"></script>
-  <script src="js/auth.js?v=8"></script>
-  <script src="js/storage.js?v=8"></script>
-  <script src="js/script-api.js?v=8"></script>
-  <script src="js/cpv.js?v=8"></script>
-  <script src="js/profile.js?v=8"></script>
-  <script src="js/analysis.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="vendor/Sortable.min.js?v=9"></script>
+  <script src="js/config.js?v=9"></script>
+  <script src="js/auth.js?v=9"></script>
+  <script src="js/storage.js?v=9"></script>
+  <script src="js/script-api.js?v=9"></script>
+  <script src="js/cpv.js?v=9"></script>
+  <script src="js/profile.js?v=9"></script>
+  <script src="js/analysis.js?v=9"></script>
+  <script src="js/resize.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>

@@ -709,6 +709,7 @@ async function init() {
 
 Store.onStatus(showSaveStatus);
 createColumns();
+Resize.init();
 Profile.init();
 Analysis.init();
 init();
