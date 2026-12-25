@@ -55,6 +55,7 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 ## Kanban-tavle
 
 - Fire kolonner fra venstre: Nye, Skal by, Levert, Ferdig.
+- Bredden på kolonnene og høyden på tavlen endres ved å dra i skillelinjene (`js/resize.js`). Lagres i nettleseren.
 - Kort i Ferdig har et resultat: Vunnet, Tapt eller Ikke aktuelt. Kort i Nye og Ferdig kan fjernes fra tavlen,
   med mulighet for å angre. Fjernede anbud skal ikke komme tilbake ved neste henting.
 - Detaljer for valgt kort vises i et panel i full bredde under tavlen.

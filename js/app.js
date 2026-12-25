@@ -145,7 +145,7 @@ let isFetching = false;
 let fetchError = '';
 
 function lastFetchedText() {
-  if (isFetching) return 'Henter fra Doffin og TED. Det tar opptil et minutt…';
+  if (isFetching) return 'Henter fra Doffin og TED. Det kan ta noen minutter…';
   const status = Store.fetchStatus();
   if (!status) return '';
   const time = new Date(status.fetchedAt).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -709,6 +709,7 @@ async function init() {
 
 Store.onStatus(showSaveStatus);
 createColumns();
+Resize.init();
 Profile.init();
 Analysis.init();
 init();

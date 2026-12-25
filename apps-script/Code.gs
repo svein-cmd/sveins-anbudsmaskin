@@ -69,9 +69,9 @@ function ping() {
 
 // Run this from the editor once after pasting new code, so Google can ask for the access it needs
 function authorize() {
-  SpreadsheetApp.getActiveSpreadsheet();
-  ScriptApp.getProjectTriggers();
-  UrlFetchApp.fetch('https://api.ted.europa.eu', { muteHttpExceptions: true });
+  // Stops and asks again if a box was left unticked: spreadsheets, daily schedule, other websites
+  const access = ['spreadsheets', 'script.scriptapp', 'script.external_request'];
+  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, access.map((name) => `https://www.googleapis.com/auth/${name}`));
   console.log(`Tilgang er gitt for ${Session.getEffectiveUser().getEmail()}.`);
   ['CLAUDE_API_KEY', 'DOFFIN_API_KEY'].forEach((name) => console.log(`${name}: ${secret(name) ? 'på plass' : 'MANGLER'}`));
 }
@@ -314,6 +314,8 @@ const DOFFIN_API = 'https://api.doffin.no/public/v2/search';
 const TED_API = 'https://api.ted.europa.eu/v3/notices/search';
 const TIME_ZONE = 'Europe/Oslo';
 const FETCH_HOUR = 6;
+const MAX_RETRIES = 4; // when a source fails, try again every hour
+const RETRY_AFTER_MS = 60 * 60 * 1000;
 const DAYS_BACK = 60; // everything published in this period is fetched again each time
 const DOFFIN_DAYS_PER_REQUEST = 15; // Doffin gives at most 1000 hits per search
 const MAX_FOREIGN = 1500; // newest first
@@ -345,13 +347,29 @@ function fetchNow(request) {
   if (!ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === 'dailyFetch')) {
     ScriptApp.newTrigger('dailyFetch').timeBased().everyDays(1).atHour(FETCH_HOUR).inTimezone(TIME_ZONE).create();
   }
-  return { status: fetchTenders(id) };
+  return { status: fetchAndRetryLater(id, MAX_RETRIES) };
 }
 
 // Started by Google every morning
 function dailyFetch() {
   const id = secret('SPREADSHEET_ID');
-  if (id) fetchTenders(id);
+  if (id) fetchAndRetryLater(id, MAX_RETRIES);
+}
+
+// Started an hour after a fetch where a source failed
+function retryFetch() {
+  const id = secret('SPREADSHEET_ID');
+  if (id) fetchAndRetryLater(id, Number(secret('RETRIES_LEFT')) || 0);
+}
+
+function fetchAndRetryLater(id, retriesLeft) {
+  const status = fetchTenders(id);
+  ScriptApp.getProjectTriggers().filter((trigger) => trigger.getHandlerFunction() === 'retryFetch').forEach((trigger) => ScriptApp.deleteTrigger(trigger));
+  if (Object.keys(status.errors).length && retriesLeft > 0) {
+    PropertiesService.getScriptProperties().setProperty('RETRIES_LEFT', String(retriesLeft - 1));
+    ScriptApp.newTrigger('retryFetch').timeBased().after(RETRY_AFTER_MS).create();
+  }
+  return status;
 }
 
 function fetchTenders(spreadsheetId) {
@@ -376,8 +394,10 @@ function fetchTenders(spreadsheetId) {
     const wantsNorway = profile.countries.indexOf('NOR') >= 0;
     const abroad = foreignCountries(profile.countries);
     const norwegian = wantsNorway ? attempt('Doffin', () => fetchDoffin(since)) : [];
-    if (norwegian && norwegian.length) attempt('TED', () => addTedLinks(norwegian, fetchTed(`buyer-country=NOR AND ${tedPeriod(since)}`, 5000).notices));
+    // The other countries come first: without TED they are missing, while the Norwegian ones only lack a link
+    tedDeadlineMs = Date.now() + TED_MAX_MS;
     const foreign = abroad.length ? attempt('TED', () => fetchForeign(profile, abroad, since)) : { tenders: [], isComplete: true };
+    if (norwegian && norwegian.length) attempt('TED', () => fetchTedLinks(norwegian, profile, since));
 
     const result = mergeTenders({
       existing: readTenders(file),
@@ -408,22 +428,15 @@ function foreignCountries(chosen) {
   return chosen.indexOf('OTHER') >= 0 ? all.concat(Object.keys(COUNTRY_NAMES).filter((code) => NORDIC.indexOf(code) < 0)) : all;
 }
 
-// Send several requests at once. Tries once more when the other side is busy.
-function requestJson(source, requests) {
-  const send = (list) => UrlFetchApp.fetchAll(list.map((request) => Object.assign({ muteHttpExceptions: true }, request)));
-  const isBusy = (response) => response.getResponseCode() === 429 || response.getResponseCode() >= 500;
-  let responses = send(requests);
-  if (responses.some(isBusy)) {
-    Utilities.sleep(15000);
-    responses = responses.map((response, i) => (isBusy(response) ? send([requests[i]])[0] : response));
-  }
-  return responses.map((response) => {
-    const code = response.getResponseCode();
-    if (code === 200) return JSON.parse(response.getContentText());
-    console.error(`${source} ${code}: ${response.getContentText().slice(0, 300)}`);
-    if (source === 'Doffin' && (code === 401 || code === 403)) throw new UserError('Doffin godtar ikke nøkkelen. Sjekk DOFFIN_API_KEY i Apps Script.');
-    throw new UserError(`${source} svarte med feil ${code}.`);
-  });
+const isBusy = (response) => response.getResponseCode() === 429 || response.getResponseCode() >= 500;
+
+function readJson(source, response) {
+  const code = response.getResponseCode();
+  if (code === 200) return JSON.parse(response.getContentText());
+  console.error(`${source} ${code}: ${response.getContentText().slice(0, 300)}`);
+  if (source === 'Doffin' && (code === 401 || code === 403)) throw new UserError('Doffin godtar ikke nøkkelen. Sjekk DOFFIN_API_KEY i Apps Script.');
+  if (code === 429) throw new UserError(`${source} har for mye å gjøre akkurat nå. Skriptet prøver igjen av seg selv om en time.`);
+  throw new UserError(`${source} svarte med feil ${code}.`);
 }
 
 // ---------- Doffin: every active Norwegian competition ----------
@@ -442,7 +455,13 @@ function fetchDoffin(since) {
     });
   }
   const byId = {};
-  requestJson('Doffin', requests).forEach((page) => {
+  const send = (list) => UrlFetchApp.fetchAll(list.map((request) => Object.assign({ muteHttpExceptions: true }, request)));
+  let responses = send(requests);
+  if (responses.some(isBusy)) {
+    Utilities.sleep(15000);
+    responses = responses.map((response, i) => (isBusy(response) ? send([requests[i]])[0] : response));
+  }
+  responses.map((response) => readJson('Doffin', response)).forEach((page) => {
     if (page.numHitsTotal > page.hits.length) throw new UserError('Doffin ga ikke alle treffene.');
     page.hits.forEach((hit) => { byId[hit.id] = fromDoffin(hit); });
   });
@@ -480,19 +499,33 @@ const TED_FIELDS = [
 ];
 const tedPeriod = (since) => `form-type=competition AND publication-date>=${since.replace(/-/g, '')}`;
 
+// TED says 429 when it gets too many requests, and everyone who uses Google Apps Script seems to
+// share one limit. So ask for one page at a time, and wait and try again when TED is busy.
+const TED_PAUSE_MS = 1000;
+const TED_WAITS_MS = [5000, 15000, 30000, 30000, 30000, 30000];
+const TED_MAX_MS = 3 * 60 * 1000; // for all TED requests together. Google stops the script after 6 minutes.
+let tedDeadlineMs = 0;
+
+function askTed(search) {
+  const options = { method: 'post', contentType: 'application/json', payload: JSON.stringify(search), muteHttpExceptions: true };
+  let response = UrlFetchApp.fetch(TED_API, options);
+  for (let i = 0; i < TED_WAITS_MS.length && isBusy(response) && Date.now() + TED_WAITS_MS[i] < tedDeadlineMs; i += 1) {
+    Utilities.sleep(TED_WAITS_MS[i]);
+    response = UrlFetchApp.fetch(TED_API, options);
+  }
+  return readJson('TED', response);
+}
+
 function fetchTed(query, max) {
-  const page = (number) => ({
-    url: TED_API,
-    method: 'post',
-    contentType: 'application/json',
-    // Sorted by number, newest first. Sorting by date makes TED skip some notices between the pages.
-    payload: JSON.stringify({ query: `${query} SORT BY publication-number DESC`, fields: TED_FIELDS, limit: TED_PAGE_SIZE, page: number }),
-  });
-  const first = requestJson('TED', [page(1)])[0];
+  // Sorted by number, newest first. Sorting by date makes TED skip some notices between the pages.
+  const page = (number) => askTed({ query: `${query} SORT BY publication-number DESC`, fields: TED_FIELDS, limit: TED_PAGE_SIZE, page: number });
+  const first = page(1);
+  const notices = first.notices.slice();
   const pages = Math.ceil(Math.min(first.totalNoticeCount, max) / TED_PAGE_SIZE);
-  const rest = [];
-  for (let number = 2; number <= pages; number += 1) rest.push(page(number));
-  const notices = first.notices.concat(...(rest.length ? requestJson('TED', rest) : []).map((result) => result.notices));
+  for (let number = 2; number <= pages; number += 1) {
+    Utilities.sleep(TED_PAUSE_MS);
+    page(number).notices.forEach((notice) => notices.push(notice));
+  }
   return { notices: notices, isComplete: first.totalNoticeCount <= max };
 }
 
@@ -549,6 +582,21 @@ function fromTed(notice, countries) {
     description: pickText(notice['description-proc']).slice(0, MAX_DESCRIPTION),
     cpv: withParents(asList(notice['classification-cpv'])),
   }, tedDeadline(notice), toKroner(notice['estimated-value-proc'], notice['estimated-value-cur-proc']));
+}
+
+// Only ask TED about the kinds of tenders we are going to show
+function fetchTedLinks(tenders, profile, since) {
+  const score = createScorer(profile);
+  const areas = {};
+  tenders.filter((tender) => score(tender).score >= MIN_SCORE).forEach((tender) => {
+    // The first area is enough to find it, because TED has all the codes of a tender
+    const known = tender.cpv.filter((code) => /^\d\d0{6}$/.test(code));
+    if (known.length && !known.some((code) => areas[code])) areas[known.indexOf('72000000') >= 0 ? '72000000' : known[0]] = true;
+  });
+  const codes = Object.keys(areas);
+  if (!codes.length) return;
+  Utilities.sleep(TED_PAUSE_MS);
+  addTedLinks(tenders, fetchTed(`buyer-country=NOR AND ${tedPeriod(since)} AND classification-cpv IN (${codes.join(' ')})`, 5000).notices);
 }
 
 // Norwegian tenders in TED are the same ones as in Doffin, but with the title in English.

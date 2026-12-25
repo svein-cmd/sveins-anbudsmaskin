@@ -258,11 +258,28 @@ select {
 /* ---------- Board: four equal columns ---------- */
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  height: 52vh; /* long lists scroll inside the column */
-  min-height: 340px;
+  /* Columns with a 12px divider between them. js/resize.js sets both sizes when you drag. */
+  grid-template-columns: var(--columns, minmax(0, 1fr) 12px minmax(0, 1fr) 12px minmax(0, 1fr) 12px minmax(0, 1fr));
+  height: var(--board-height, max(52vh, 340px)); /* long lists scroll inside the column */
 }
+.resizer { position: relative; cursor: col-resize; touch-action: none; border-radius: 4px; }
+.resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: var(--border);
+}
+.resizer:hover::after, .resizer:focus-visible::after, .is-resizing-x .resizer:active::after, .is-resizing-y .resizer:active::after { background: var(--teal); }
+.resizer-bottom { height: 16px; margin: -16px 0; /* fills the space below the board */ cursor: row-resize; }
+.resizer-bottom::after { width: 40px; height: 4px; }
+.is-resizing-x, .is-resizing-y { user-select: none; }
+.is-resizing-x * { cursor: col-resize !important; }
+.is-resizing-y * { cursor: row-resize !important; }
 .column { min-height: 0; border-top: 4px solid var(--column-color); }
 .column[data-status="new"] { --column-color: var(--teal); --count-bg: var(--teal-light); --count-text: var(--teal-dark); }
 .column[data-status="bidding"] { --column-color: var(--orange); --count-bg: #fff1e6; --count-text: #b4611c; }
@@ -511,7 +528,8 @@ body[data-screen="error"] .error-screen { display: flex; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
-  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; height: auto; }
+  .resizer { display: none; }
   .board .column { height: 44vh; min-height: 300px; }
   .detail-grid { grid-template-columns: 1fr; gap: 14px; }
   .app-header { grid-template-columns: 1fr auto; }
