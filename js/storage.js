@@ -1,7 +1,8 @@
 // The data layer: Google Sheets. The rest of the app only uses the functions at the bottom.
 //
-// Tenders (from the sources) and your own data (column, notes, checklist...) are kept apart.
-// That way new fetches can never overwrite what you have written.
+// Apps Script writes the tenders to "Anbud" and the result of the last fetch to "Status".
+// The app only reads those two. Your own data (column, notes, checklist...) is kept apart from
+// them, so new fetches can never overwrite what you have written.
 //
 // The spreadsheet has one row per tender in "MineData" and one row per setting in "Innstillinger".
 // A save reads the tab first and only writes the rows that changed, so changes made on
@@ -19,6 +20,11 @@ const Store = (() => {
     MineData: ['id', 'status', 'order', 'result', 'notes', 'checklist', 'removed'],
     Innstillinger: ['navn', 'verdi'],
   };
+  // Written by Apps Script (see writeTenders and writeStatus in apps-script/Code.gs)
+  const SCRIPT_TABS = {
+    Anbud: ['id', 'tittel', 'oppdragsgiver', 'frist', 'poeng', 'data'],
+    Status: ['navn', 'verdi'],
+  };
   // The search profile is saved as lists in "Innstillinger": { name in the app: name in the sheet }
   const PROFILE_NAMES = {
     websites: 'nettsider', included: 'nokkelord', excluded: 'utelukk', cpv: 'cpv', countries: 'land',
@@ -27,6 +33,8 @@ const Store = (() => {
 
   let spreadsheetId = null;
   let userData = {}; // { [tenderId]: { status, order, result, notes, checklist, removed } }
+  let tenderRows = []; // the tenders as Apps Script saved them
+  let fetchStatus = null; // { fetchedAt, added, total, isLimited, errors: { [source]: message } }
   let settings = {}; // { sort, emailFrequency, emailDay, and the search profile }
   let pending = emptyChanges(); // not sent yet
   let sending = emptyChanges(); // being sent right now
@@ -114,7 +122,7 @@ const Store = (() => {
 
   async function createSpreadsheet() {
     // The header row is written here, in the same call, so the file is never half finished
-    const sheets = Object.entries(TABS).map(([title, columns]) => ({
+    const sheets = Object.entries({ ...TABS, ...SCRIPT_TABS }).map(([title, columns]) => ({
       properties: { title, gridProperties: { frozenRowCount: 1 } },
       data: [{
         rowData: [{
@@ -126,6 +134,20 @@ const Store = (() => {
       }],
     }));
     return (await post(SHEETS_API, { properties: { title: CONFIG.SPREADSHEET_NAME }, sheets })).spreadsheetId;
+  }
+
+  // Spreadsheets made by an older version of the app do not have all the tabs
+  async function addMissingTabs() {
+    const file = await api(`${SHEETS_API}/${spreadsheetId}?fields=sheets.properties.title`);
+    const titles = file.sheets.map((sheet) => sheet.properties.title);
+    const missing = Object.keys(SCRIPT_TABS).filter((title) => !titles.includes(title));
+    if (!missing.length) return;
+    await post(`${SHEETS_API}/${spreadsheetId}:batchUpdate`, {
+      requests: missing.map((title) => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })),
+    });
+    await post(`${SHEETS_API}/${spreadsheetId}/values:batchUpdate`, {
+      valueInputOption: 'RAW', data: missing.map((title) => ({ range: `${title}!A1`, values: [SCRIPT_TABS[title]] })),
+    });
   }
 
   // ---------- Reading ----------
@@ -161,8 +183,62 @@ const Store = (() => {
     return fields;
   }
 
+  function parseObject(text) {
+    try {
+      const value = JSON.parse(text);
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  // Days from today, by the calendar in Norway. The date is a day (2027-01-31) or a point in time.
+  const norwegianDay = (date) => date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+  function daysFromToday(text) {
+    const date = new Date(text);
+    if (!text || Number.isNaN(date.getTime())) return null;
+    const day = /^\d{4}-\d\d-\d\d$/.test(text) ? text : norwegianDay(date);
+    return Math.round((Date.parse(day) - Date.parse(norwegianDay(new Date()))) / (24 * 60 * 60 * 1000));
+  }
+
+  const list = (value) => (Array.isArray(value) ? value.map(String) : []);
+
+  // Turn a saved tender into what the board needs. Rows that make no sense are left out.
+  function toTender(row) {
+    const saved = parseObject(row.data);
+    if (!saved || !saved.id || !saved.title) return null;
+    return {
+      status: 'new',
+      order: 0,
+      result: null,
+      notes: '',
+      checklist: [],
+      id: String(saved.id),
+      title: String(saved.title),
+      buyer: String(saved.buyer || 'Ukjent oppdragsgiver'),
+      place: String(saved.place || ''),
+      country: String(saved.country || ''),
+      value: Number.isFinite(saved.value) ? saved.value : null,
+      isApproximate: saved.isApproximate === true,
+      score: Number(saved.score) || 0,
+      matches: list(saved.matches),
+      description: String(saved.description || ''),
+      deadline: saved.deadline ? String(saved.deadline) : null,
+      deadlineInDays: daysFromToday(saved.deadline),
+      deadlineType: String(saved.deadlineType || 'unknown'),
+      published: String(saved.published || ''),
+      publishedDaysAgo: -(daysFromToday(saved.published) || 0),
+      doffinId: saved.doffinId ? String(saved.doffinId) : null,
+      tedId: saved.tedId ? String(saved.tedId) : null,
+      source: [saved.doffinId && 'Doffin', saved.tedId && 'TED'].filter(Boolean).join(' + '),
+    };
+  }
+
   async function readAll() {
-    const [dataRows, settingRows] = await readTabs(['MineData', 'Innstillinger']);
+    const [dataRows, settingRows, savedTenders, statusRows] = await readTabs(['MineData', 'Innstillinger', 'Anbud', 'Status']);
+    tenderRows = rowsToObjects(savedTenders).map(toTender).filter(Boolean);
+    const statusRow = rowsToObjects(statusRows).find((row) => row.navn === 'henting');
+    fetchStatus = statusRow ? parseObject(statusRow.verdi) : null;
     const unsaved = merge(sending, pending);
     userData = {};
     rowsToObjects(dataRows).filter((row) => row.id).forEach((row) => { userData[row.id] = rowToUserData(row); });
@@ -256,6 +332,7 @@ const Store = (() => {
       if (!spreadsheetId) spreadsheetId = await findSpreadsheet();
       if (!spreadsheetId) spreadsheetId = await createSpreadsheet();
       localStorage.setItem(SPREADSHEET_ID_KEY, spreadsheetId);
+      await addMissingTabs();
 
       // Changes that were not sent before the page was closed last time
       pending = merge(readObject(UNSAVED_KEY), pending);
@@ -273,15 +350,16 @@ const Store = (() => {
     // Every tender with your own data added. Removed tenders are only marked as removed,
     // so the next fetch does not bring them back as new.
     tenders() {
-      return SAMPLE_TENDERS.map((tender) => ({
-        order: 0,
-        result: null,
-        notes: '',
-        ...tender,
-        checklist: tender.checklist.map((text) => ({ text, done: false })),
-        ...userData[tender.id],
-      })).filter((tender) => !tender.removed);
+      return tenderRows
+        .map((tender) => ({ ...tender, ...userData[tender.id] }))
+        .filter((tender) => !tender.removed)
+        // New tenders you never got to are hidden when the deadline has passed, unless you made notes
+        .filter((tender) => tender.status !== 'new' || tender.deadlineInDays === null || tender.deadlineInDays >= 0
+          || tender.notes || tender.checklist.length);
     },
+
+    fetchStatus: () => fetchStatus,
+    spreadsheetId: () => spreadsheetId,
 
     // changes: { [tenderId]: { field: value } }
     save(changes) {

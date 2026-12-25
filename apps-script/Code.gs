@@ -1,10 +1,13 @@
 // Svein's Anbudsmaskin: the part that runs in Google Apps Script.
 //
-// It reads the company's websites and asks Claude for suggested search words. The web page
-// cannot do this itself: browsers block reading other sites, and a key on a public page is not secret.
+// 1. Fetches tenders from Doffin and TED every morning, gives them points and saves the ones that
+//    fit your search profile in the spreadsheet.
+// 2. Reads the company's websites and asks Claude for suggested search words.
+// The web page cannot do this itself: browsers block reading other sites, and a key on a public
+// page is not secret.
 //
-// The Claude API key is stored in Project Settings > Script Properties as CLAUDE_API_KEY.
-// Never write the key in this file. The file is public on GitHub.
+// The keys are stored in Project Settings > Script Properties, as CLAUDE_API_KEY and DOFFIN_API_KEY.
+// Never write a key in this file. The file is public on GitHub.
 
 const CLIENT_ID = '69247904908-8sdlcpm3gfogjpivcbeahjgfl418b01c.apps.googleusercontent.com';
 
@@ -28,7 +31,7 @@ function doPost(event) {
   try {
     const request = JSON.parse(event.postData.contents);
     checkOwner(request.token);
-    const actions = { ping: ping, read: readWebsites, analyze: analyze };
+    const actions = { ping: ping, fetch: fetchNow, read: readWebsites, analyze: analyze };
     if (!Object.prototype.hasOwnProperty.call(actions, request.action)) throw new UserError('Ukjent forespørsel.');
     return reply(Object.assign({ ok: true }, actions[request.action](request)));
   } catch (err) {
@@ -58,8 +61,19 @@ function checkOwner(token) {
   if (!email || email !== owner) throw denied;
 }
 
+const secret = (name) => (PropertiesService.getScriptProperties().getProperty(name) || '').trim();
+
 function ping() {
-  return { hasKey: !!PropertiesService.getScriptProperties().getProperty('CLAUDE_API_KEY') };
+  return { hasKey: !!secret('CLAUDE_API_KEY') };
+}
+
+// Run this from the editor once after pasting new code, so Google can ask for the access it needs
+function authorize() {
+  SpreadsheetApp.getActiveSpreadsheet();
+  ScriptApp.getProjectTriggers();
+  UrlFetchApp.fetch('https://api.ted.europa.eu', { muteHttpExceptions: true });
+  console.log(`Tilgang er gitt for ${Session.getEffectiveUser().getEmail()}.`);
+  ['CLAUDE_API_KEY', 'DOFFIN_API_KEY'].forEach((name) => console.log(`${name}: ${secret(name) ? 'på plass' : 'MANGLER'}`));
 }
 
 // ---------- Step 1: read the websites and work out the price ----------
@@ -269,9 +283,9 @@ function countTokens(prompt) {
 }
 
 function callClaude(path, body, beta) {
-  const key = PropertiesService.getScriptProperties().getProperty('CLAUDE_API_KEY');
+  const key = secret('CLAUDE_API_KEY');
   if (!key) throw new UserError('Claude-nøkkelen mangler. Legg den inn som CLAUDE_API_KEY i Apps Script.');
-  const headers = { 'x-api-key': key.trim(), 'anthropic-version': '2026-10-21' };
+  const headers = { 'x-api-key': key, 'anthropic-version': '2026-10-21' };
   if (beta) headers['anthropic-beta'] = beta;
   let response;
   try {
@@ -292,4 +306,470 @@ function callClaude(path, body, beta) {
   if (/credit|billing/i.test(detail)) throw new UserError('Claude-kontoen mangler penger. Fyll på under «Billing» på platform.claude.com.');
   if (status === 429 || status >= 500) throw new UserError('Claude har mye å gjøre akkurat nå. Prøv igjen om et par minutter.');
   throw new UserError(`Claude svarte med feil ${status}. ${detail}`);
+}
+
+// ---------- Fetching tenders ----------
+
+const DOFFIN_API = 'https://api.doffin.no/public/v2/search';
+const TED_API = 'https://api.ted.europa.eu/v3/notices/search';
+const TIME_ZONE = 'Europe/Oslo';
+const FETCH_HOUR = 6;
+const DAYS_BACK = 60; // everything published in this period is fetched again each time
+const DOFFIN_DAYS_PER_REQUEST = 15; // Doffin gives at most 1000 hits per search
+const MAX_FOREIGN = 1500; // newest first
+const TED_PAGE_SIZE = 250;
+const MIN_SCORE = 25;
+const MAX_DESCRIPTION = 3000;
+
+const COUNTRY_NAMES = {
+  NOR: 'Norge', SWE: 'Sverige', DNK: 'Danmark', FIN: 'Finland', ISL: 'Island', AUT: 'Østerrike', BEL: 'Belgia',
+  BGR: 'Bulgaria', HRV: 'Kroatia', CYP: 'Kypros', CZE: 'Tsjekkia', EST: 'Estland', FRA: 'Frankrike', DEU: 'Tyskland',
+  GRC: 'Hellas', HUN: 'Ungarn', IRL: 'Irland', ITA: 'Italia', LVA: 'Latvia', LTU: 'Litauen', LUX: 'Luxembourg',
+  MLT: 'Malta', NLD: 'Nederland', POL: 'Polen', PRT: 'Portugal', ROU: 'Romania', SVK: 'Slovakia', SVN: 'Slovenia',
+  ESP: 'Spania', LIE: 'Liechtenstein',
+};
+const NORDIC = ['NOR', 'SWE', 'DNK', 'FIN', 'ISL'];
+const COUNTIES = {
+  NO020: 'Innlandet', NO060: 'Trøndelag', NO071: 'Nordland', NO072: 'Troms', NO073: 'Finnmark', NO081: 'Oslo',
+  NO083: 'Østfold', NO084: 'Akershus', NO085: 'Buskerud', NO092: 'Agder', NO093: 'Vestfold', NO094: 'Telemark',
+  NO0A1: 'Rogaland', NO0A2: 'Vestland', NO0A3: 'Møre og Romsdal', NO0B1: 'Jan Mayen', NO0B2: 'Svalbard',
+};
+// Rough rates, only used to sort and filter by value. The app marks these values with "ca."
+const KRONER = { NOK: 1, EUR: 11.5, SEK: 1.05, DKK: 1.55, ISK: 0.08, PLN: 2.7, CZK: 0.47, RON: 2.3, HUF: 0.03, CHF: 12.3, USD: 10, GBP: 13.3 };
+
+// The "Hent nå" button. Also remembers the spreadsheet and turns on the daily fetch.
+function fetchNow(request) {
+  const id = String(request.spreadsheetId || '');
+  if (!/^[\w-]{20,}$/.test(id)) throw new UserError('Fant ikke Google-arket. Last siden på nytt og prøv igjen.');
+  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', id);
+  if (!ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === 'dailyFetch')) {
+    ScriptApp.newTrigger('dailyFetch').timeBased().everyDays(1).atHour(FETCH_HOUR).inTimezone(TIME_ZONE).create();
+  }
+  return { status: fetchTenders(id) };
+}
+
+// Started by Google every morning
+function dailyFetch() {
+  const id = secret('SPREADSHEET_ID');
+  if (id) fetchTenders(id);
+}
+
+function fetchTenders(spreadsheetId) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(2000)) throw new UserError('En henting er allerede i gang. Vent litt og last siden på nytt.');
+  try {
+    const file = SpreadsheetApp.openById(spreadsheetId);
+    const profile = readProfile(file);
+    if (!profile.included.length && !profile.cpv.length) throw new UserError('Søkeprofilen er tom. Legg inn nøkkelord eller CPV-koder først.');
+    const since = daysAgo(DAYS_BACK);
+    const errors = {};
+    const attempt = (source, action) => {
+      try {
+        return action();
+      } catch (err) {
+        console.error(`${source}: ${err}`);
+        errors[source] = err instanceof UserError ? err.message : `${source} svarte ikke som ventet.`;
+        return null;
+      }
+    };
+
+    const wantsNorway = profile.countries.indexOf('NOR') >= 0;
+    const abroad = foreignCountries(profile.countries);
+    const norwegian = wantsNorway ? attempt('Doffin', () => fetchDoffin(since)) : [];
+    if (norwegian && norwegian.length) attempt('TED', () => addTedLinks(norwegian, fetchTed(`buyer-country=NOR AND ${tedPeriod(since)}`, 5000).notices));
+    const foreign = abroad.length ? attempt('TED', () => fetchForeign(profile, abroad, since)) : { tenders: [], isComplete: true };
+
+    const result = mergeTenders({
+      existing: readTenders(file),
+      touched: readTouched(file),
+      fetched: (norwegian || []).concat(foreign ? foreign.tenders : []),
+      // Which countries we know everything about. Tenders that are gone from these are closed.
+      complete: (wantsNorway && norwegian ? ['NOR'] : []).concat(foreign && foreign.isComplete ? abroad : []),
+      failed: (norwegian ? [] : ['NOR']).concat(foreign ? [] : abroad),
+      countries: (wantsNorway ? ['NOR'] : []).concat(abroad),
+      profile: profile,
+      since: since,
+    });
+    writeTenders(file, result.tenders);
+    // Shown in the app
+    const status = { fetchedAt: new Date().toISOString(), added: result.added, total: result.tenders.length, isLimited: !!foreign && !foreign.isComplete, errors: errors };
+    writeStatus(file, status);
+    return status;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+const formatDay = (date) => Utilities.formatDate(date, TIME_ZONE, 'yyyy-MM-dd');
+const daysAgo = (days) => formatDay(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
+
+function foreignCountries(chosen) {
+  const all = chosen.filter((code) => COUNTRY_NAMES[code] && code !== 'NOR');
+  return chosen.indexOf('OTHER') >= 0 ? all.concat(Object.keys(COUNTRY_NAMES).filter((code) => NORDIC.indexOf(code) < 0)) : all;
+}
+
+// Send several requests at once. Tries once more when the other side is busy.
+function requestJson(source, requests) {
+  const send = (list) => UrlFetchApp.fetchAll(list.map((request) => Object.assign({ muteHttpExceptions: true }, request)));
+  const isBusy = (response) => response.getResponseCode() === 429 || response.getResponseCode() >= 500;
+  let responses = send(requests);
+  if (responses.some(isBusy)) {
+    Utilities.sleep(15000);
+    responses = responses.map((response, i) => (isBusy(response) ? send([requests[i]])[0] : response));
+  }
+  return responses.map((response) => {
+    const code = response.getResponseCode();
+    if (code === 200) return JSON.parse(response.getContentText());
+    console.error(`${source} ${code}: ${response.getContentText().slice(0, 300)}`);
+    if (source === 'Doffin' && (code === 401 || code === 403)) throw new UserError('Doffin godtar ikke nøkkelen. Sjekk DOFFIN_API_KEY i Apps Script.');
+    throw new UserError(`${source} svarte med feil ${code}.`);
+  });
+}
+
+// ---------- Doffin: every active Norwegian competition ----------
+
+function fetchDoffin(since) {
+  const key = secret('DOFFIN_API_KEY');
+  if (!key) throw new UserError('Doffin-nøkkelen mangler. Legg den inn som DOFFIN_API_KEY i Apps Script.');
+  const requests = [];
+  for (let days = DAYS_BACK; days > 0; days -= DOFFIN_DAYS_PER_REQUEST) {
+    const from = days === DAYS_BACK ? since : daysAgo(days);
+    const last = days <= DOFFIN_DAYS_PER_REQUEST;
+    // One large page: with several pages the same tender can come twice and another be missed
+    requests.push({
+      url: `${DOFFIN_API}?type=COMPETITION&status=ACTIVE&numHitsPerPage=1000&page=1&issueDateFrom=${from}${last ? '' : `&issueDateTo=${daysAgo(days - DOFFIN_DAYS_PER_REQUEST)}`}`,
+      headers: { 'Ocp-Apim-Subscription-Key': key },
+    });
+  }
+  const byId = {};
+  requestJson('Doffin', requests).forEach((page) => {
+    if (page.numHitsTotal > page.hits.length) throw new UserError('Doffin ga ikke alle treffene.');
+    page.hits.forEach((hit) => { byId[hit.id] = fromDoffin(hit); });
+  });
+  return Object.keys(byId).map((id) => byId[id]);
+}
+
+function fromDoffin(hit) {
+  const buyers = hit.buyer || [];
+  const places = (hit.locationId || []).map((code) => COUNTIES[code]).filter((name, i, all) => name && all.indexOf(name) === i);
+  const money = hit.estimatedValue || {};
+  return Object.assign({
+    id: `doffin-${hit.id}`,
+    doffinId: String(hit.id),
+    tedId: null,
+    procedureId: null,
+    orgnr: organisationNumber((buyers[0] || {}).organizationId),
+    title: tidy(hit.heading) || 'Uten tittel',
+    buyer: tidy((buyers[0] || {}).name) + (buyers.length > 1 ? ` + ${buyers.length - 1} til` : ''),
+    place: places.length > 3 ? `${places.slice(0, 3).join(', ')} m.fl.` : places.join(', ') || 'Norge',
+    country: 'NOR',
+    published: String(hit.publicationDate || hit.issueDate || '').slice(0, 10),
+    deadline: hit.deadline || null,
+    deadlineType: 'unknown', // Doffin's search does not say which kind of deadline it is
+    description: tidy(hit.description).slice(0, MAX_DESCRIPTION),
+    cpv: withParents(hit.cpvCodes || []),
+  }, toKroner(money.amount, money.currencyCode));
+}
+
+// ---------- TED: links for the Norwegian tenders, and tenders from other countries ----------
+
+const TED_FIELDS = [
+  'publication-number', 'procedure-identifier', 'title-proc', 'description-proc', 'buyer-name', 'buyer-country',
+  'organisation-identifier-buyer', 'classification-cpv', 'publication-date', 'deadline-receipt-tender-date-lot',
+  'deadline-receipt-request-date-lot', 'estimated-value-proc', 'estimated-value-cur-proc',
+];
+const tedPeriod = (since) => `form-type=competition AND publication-date>=${since.replace(/-/g, '')}`;
+
+function fetchTed(query, max) {
+  const page = (number) => ({
+    url: TED_API,
+    method: 'post',
+    contentType: 'application/json',
+    // Sorted by number, newest first. Sorting by date makes TED skip some notices between the pages.
+    payload: JSON.stringify({ query: `${query} SORT BY publication-number DESC`, fields: TED_FIELDS, limit: TED_PAGE_SIZE, page: number }),
+  });
+  const first = requestJson('TED', [page(1)])[0];
+  const pages = Math.ceil(Math.min(first.totalNoticeCount, max) / TED_PAGE_SIZE);
+  const rest = [];
+  for (let number = 2; number <= pages; number += 1) rest.push(page(number));
+  const notices = first.notices.concat(...(rest.length ? requestJson('TED', rest) : []).map((result) => result.notices));
+  return { notices: notices, isComplete: first.totalNoticeCount <= max };
+}
+
+function fetchForeign(profile, countries, since) {
+  const quote = (word) => `"${word.replace(/["\\]/g, ' ').trim()}"`;
+  const wanted = profile.included.map((word) => `notice-title ~ ${quote(word)} OR description-proc ~ ${quote(word)}`);
+  if (profile.cpv.length) wanted.unshift(`classification-cpv IN (${profile.cpv.join(' ')})`);
+  const result = fetchTed(`buyer-country IN (${countries.join(' ')}) AND ${tedPeriod(since)} AND (${wanted.join(' OR ')})`, MAX_FOREIGN);
+  const seen = {};
+  // Newest first, so a corrected notice replaces the older one
+  const tenders = result.notices.map((notice) => fromTed(notice, countries)).filter((tender) => {
+    const isNew = !seen[tender.id];
+    seen[tender.id] = true;
+    return isNew;
+  });
+  return { tenders: tenders, isComplete: result.isComplete };
+}
+
+const asList = (value) => (value === null || value === undefined ? [] : [].concat(value));
+
+// TED gives texts per language. Prefer one that is easy to read for a Norwegian.
+function pickText(texts) {
+  if (!texts) return '';
+  const language = ['nor', 'nob', 'nno', 'swe', 'dan', 'eng'].find((code) => texts[code]) || Object.keys(texts)[0];
+  return tidy(asList(texts[language])[0]);
+}
+
+// Different parts of a tender can have different deadlines. Use the first one that has not passed.
+function tedDeadline(notice) {
+  const today = daysAgo(0);
+  const days = (field) => asList(notice[field]).map((day) => String(day).slice(0, 10)).sort();
+  const pick = (list) => list.find((day) => day >= today) || list[list.length - 1];
+  const tender = pick(days('deadline-receipt-tender-date-lot'));
+  const participation = pick(days('deadline-receipt-request-date-lot'));
+  if (participation && (!tender || participation >= today)) return { deadline: participation, deadlineType: 'participation' };
+  return { deadline: tender || null, deadlineType: 'tender' };
+}
+
+function fromTed(notice, countries) {
+  const buyerCountries = asList(notice['buyer-country']);
+  const country = buyerCountries.find((code) => countries.indexOf(code) >= 0) || buyerCountries[0] || '';
+  const procedureId = notice['procedure-identifier'] || null;
+  return Object.assign({
+    id: `ted-${procedureId || notice['publication-number']}`,
+    doffinId: null,
+    tedId: notice['publication-number'],
+    procedureId: procedureId,
+    orgnr: '',
+    title: pickText(notice['title-proc']) || 'Uten tittel',
+    buyer: pickText(notice['buyer-name']),
+    place: COUNTRY_NAMES[country] || country,
+    country: country,
+    published: String(notice['publication-date'] || '').slice(0, 10),
+    description: pickText(notice['description-proc']).slice(0, MAX_DESCRIPTION),
+    cpv: withParents(asList(notice['classification-cpv'])),
+  }, tedDeadline(notice), toKroner(notice['estimated-value-proc'], notice['estimated-value-cur-proc']));
+}
+
+// Norwegian tenders in TED are the same ones as in Doffin, but with the title in English.
+// They are recognised by the buyer, the CPV codes and the day of the deadline.
+function addTedLinks(tenders, notices) {
+  const byKey = {};
+  notices.forEach((notice) => {
+    const cpv = withParents(asList(notice['classification-cpv'])).join();
+    const found = Object.assign({ tedId: notice['publication-number'], procedureId: notice['procedure-identifier'] }, tedDeadline(notice));
+    asList(notice['organisation-identifier-buyer']).map(organisationNumber).filter((nr, i, all) => nr && all.indexOf(nr) === i).forEach((orgnr) => {
+      const key = `${orgnr}|${cpv}|${found.deadline}`;
+      (byKey[key] = byKey[key] || []).push(found);
+    });
+  });
+  const claims = {};
+  tenders.forEach((tender) => {
+    const deadline = tender.deadline ? new Date(tender.deadline) : null;
+    // A deadline "at the end of the day" can be stored as midnight, so also try the day before
+    const days = deadline ? [formatDay(deadline), formatDay(new Date(deadline.getTime() - 60000))] : [];
+    const found = days.map((day) => byKey[`${tender.orgnr}|${tender.cpv.join()}|${day}`]).find(Boolean) || [];
+    // Several different tenders fit: better without a link than with the wrong one
+    if (!found.length || found.some((other) => other.procedureId !== found[0].procedureId)) return;
+    (claims[found[0].procedureId] = claims[found[0].procedureId] || []).push({ tender: tender, found: found[0] });
+  });
+  Object.keys(claims).map((id) => claims[id]).filter((claim) => claim.length === 1).forEach((claim) => {
+    const { tender, found } = claim[0];
+    tender.tedId = found.tedId;
+    tender.procedureId = found.procedureId;
+    tender.deadlineType = found.deadlineType;
+  });
+}
+
+// ---------- Small helpers ----------
+
+const tidy = (text) => String(text || '').replace(/\s+/g, ' ').trim();
+const organisationNumber = (text) => String(text || '').replace(/\D/g, '').slice(-9);
+
+function toKroner(amount, currency) {
+  const value = Number(amount);
+  const rate = KRONER[currency];
+  if (!value || value < 1000 || !rate) return { value: null, isApproximate: false }; // some write 0 or 1 for unknown
+  return { value: Math.round(value * rate), isApproximate: currency !== 'NOK' };
+}
+
+// 72222300 belongs under 72222000, 72220000, 72200000 and 72000000. Doffin lists them all, TED does not.
+function withParents(codes) {
+  const all = {};
+  codes.map(String).filter((code) => /^\d{8}/.test(code)).forEach((code) => {
+    for (let length = 8; length >= 2; length -= 1) all[`${code.slice(0, length)}00000000`.slice(0, 8)] = true;
+  });
+  return Object.keys(all).sort();
+}
+
+// ---------- Points ----------
+
+// Finds the word at the start of a word, so "driftsavtale" matches "drift".
+// Words of up to three letters must stand alone, so "sky" does not match "skyvedør".
+function wordPattern(word) {
+  const letters = 'a-zæøåäöéü0-9';
+  const text = word.trim().toLowerCase().split(/[\s-]+/).filter(Boolean).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]+');
+  return new RegExp(`(^|[^${letters}])${text}${word.trim().length <= 3 ? `($|[^${letters}])` : ''}`, 'i');
+}
+
+function createScorer(profile) {
+  const included = profile.included.map((word) => ({ word: word, pattern: wordPattern(word) }));
+  const excluded = profile.excluded.map(wordPattern);
+
+  return (tender) => {
+    const title = tender.title.toLowerCase();
+    const description = tender.description.toLowerCase();
+    if (excluded.some((pattern) => pattern.test(title) || pattern.test(description))) return { score: 0, matches: [] };
+
+    const inTitle = included.filter((item) => item.pattern.test(title));
+    const inText = included.filter((item) => inTitle.indexOf(item) < 0 && item.pattern.test(description));
+    // A broad code such as 72000000 counts less when the tender also has a more precise one
+    const isPrecise = (code) => {
+      const start = code.replace(/0+$/, '');
+      return start.length > 2 || !tender.cpv.some((other) => other !== code && other.indexOf(code.slice(0, 2)) === 0);
+    };
+    const codes = profile.cpv.filter((code) => tender.cpv.indexOf(code) >= 0);
+    const areas = tender.cpv.filter((code) => /^\d\d0{6}$/.test(code)).length;
+
+    let score = 0;
+    if (inTitle.length) score += Math.min(45 + (inTitle.length - 1) * 15, 60);
+    score += Math.min(inText.length * 12, 30);
+    if (codes.some(isPrecise)) score += Math.min(30 + (codes.length - 1) * 4, 40);
+    else if (codes.length) score += 20;
+    if (codes.length && !inTitle.length && areas >= 4) score -= 15; // IT is only a small part, for example of a building
+    return {
+      score: Math.max(0, Math.min(score, 100)),
+      matches: inTitle.concat(inText).map((item) => item.word).concat(codes.map((code) => `CPV ${code}`)),
+    };
+  };
+}
+
+// ---------- Combining with what is already in the spreadsheet ----------
+
+const sameTenderKey = (tender) => (tender.orgnr ? `${tender.orgnr}|${tender.title.toLowerCase().replace(/[^a-zæøå0-9]/g, '')}` : '');
+
+function mergeTenders(input) {
+  const score = createScorer(input.profile);
+  const today = daysAgo(0);
+  const hasPassed = (tender) => !!tender.deadline && formatDay(new Date(tender.deadline)) < today;
+  const fetchedDoffinIds = {};
+  input.fetched.forEach((tender) => { fetchedDoffinIds[tender.doffinId] = true; });
+
+  // A corrected notice can get a new number. Find the old one by buyer and title, so your column and
+  // notes stay with the tender.
+  const index = {};
+  input.existing.forEach((tender) => {
+    index[tender.id] = tender;
+    if (tender.doffinId) index[`doffin-${tender.doffinId}`] = tender;
+    const key = sameTenderKey(tender);
+    if (key && !fetchedDoffinIds[tender.doffinId]) index[key] = tender;
+  });
+
+  const used = {};
+  const tenders = [];
+  let added = 0;
+  input.fetched.forEach((tender) => {
+    const old = [tender.id, sameTenderKey(tender)]
+      .map((key) => (key ? index[key] : null))
+      .find((other) => other && !used[other.id]);
+    const rated = score(tender);
+    const isTouched = !!old && !!input.touched[old.id];
+    if (!isTouched && (rated.score < MIN_SCORE || hasPassed(tender))) return;
+    if (old) used[old.id] = true;
+    else added += 1;
+    tenders.push(Object.assign({}, tender, rated, {
+      id: old ? old.id : tender.id,
+      firstSeen: old ? old.firstSeen : new Date().toISOString(),
+      // Keep the link if TED did not answer this time
+      tedId: tender.tedId || (old ? old.tedId : null),
+      procedureId: tender.procedureId || (old ? old.procedureId : null),
+      deadlineType: tender.deadlineType === 'unknown' && old ? old.deadlineType : tender.deadlineType,
+    }));
+  });
+
+  input.existing.filter((tender) => !used[tender.id]).forEach((tender) => {
+    if (!input.touched[tender.id]) {
+      if (hasPassed(tender)) return;
+      if (input.countries.indexOf(tender.country) < 0) return;
+      const isClosed = input.complete.indexOf(tender.country) >= 0 && tender.published > input.since;
+      if (isClosed) return;
+      const rated = score(tender);
+      if (rated.score < MIN_SCORE) return;
+      Object.assign(tender, rated);
+    }
+    tenders.push(tender);
+  });
+  return { tenders: tenders.sort((a, b) => b.score - a.score), added: added };
+}
+
+// ---------- The spreadsheet ----------
+
+function readRows(file, name) {
+  const sheet = file.getSheetByName(name);
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getValues();
+  const header = (rows.shift() || []).map(String);
+  return rows.map((row) => {
+    const object = {};
+    header.forEach((column, i) => { object[column] = row[i]; });
+    return object;
+  });
+}
+
+function readProfile(file) {
+  const settings = {};
+  readRows(file, 'Innstillinger').forEach((row) => { settings[row.navn] = row.verdi; });
+  const list = (name) => {
+    try {
+      const value = JSON.parse(settings[name]);
+      return Array.isArray(value) ? value.map(String) : [];
+    } catch (err) {
+      return [];
+    }
+  };
+  const countries = list('land');
+  return { included: list('nokkelord'), excluded: list('utelukk'), cpv: list('cpv').filter((code) => /^\d{8}$/.test(code)), countries: countries.length ? countries : ['NOR'] };
+}
+
+// The tenders you have done something with. These are never taken away.
+function readTouched(file) {
+  const touched = {};
+  readRows(file, 'MineData').forEach((row) => {
+    const hasStatus = row.status && row.status !== 'new';
+    const hasChecklist = row.checklist && row.checklist !== '[]';
+    if (hasStatus || hasChecklist || row.notes || row.result || String(row.removed).toUpperCase() === 'TRUE') touched[row.id] = true;
+  });
+  return touched;
+}
+
+function readTenders(file) {
+  return readRows(file, 'Anbud').map((row) => {
+    try {
+      const tender = JSON.parse(row.data);
+      return tender && tender.id && tender.title ? tender : null;
+    } catch (err) {
+      return null;
+    }
+  }).filter(Boolean);
+}
+
+// "data" is what the app reads. The other columns are only there to make the sheet readable.
+function writeTenders(file, tenders) {
+  const asText = (text) => (/^[=+\-@']/.test(text) ? `'${text}` : text); // texts from outside must never become formulas
+  writeRows(file, 'Anbud', [['id', 'tittel', 'oppdragsgiver', 'frist', 'poeng', 'data']].concat(tenders.map((tender) => (
+    [tender.id, asText(tender.title), asText(tender.buyer), asText(String(tender.deadline || '').slice(0, 10)), tender.score, JSON.stringify(tender)]
+  ))));
+}
+
+function writeStatus(file, status) {
+  writeRows(file, 'Status', [['navn', 'verdi'], ['henting', JSON.stringify(status)]]);
+}
+
+// Write the new rows first and clear what is left below, so the sheet is never empty if something stops
+function writeRows(file, name, rows) {
+  const sheet = file.getSheetByName(name) || file.insertSheet(name);
+  if (sheet.getMaxRows() < rows.length) sheet.insertRowsAfter(sheet.getMaxRows(), rows.length - sheet.getMaxRows());
+  const oldRows = sheet.getLastRow();
+  sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  if (oldRows > rows.length) sheet.getRange(rows.length + 1, 1, oldRows - rows.length, sheet.getLastColumn()).clearContent();
 }

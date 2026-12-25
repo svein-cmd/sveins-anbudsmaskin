@@ -25,26 +25,35 @@ function el(tag, className, text) {
   return node;
 }
 
-function formatValue(value) {
+function formatValue({ value, isApproximate }) {
   if (value === null) return 'Ukjent verdi';
-  return `${(value / 1e6).toLocaleString('nb-NO', { maximumFractionDigits: 1 })} mill. kr`;
+  const amount = value < 1e5
+    ? `${value.toLocaleString('nb-NO')} kr`
+    : `${(value / 1e6).toLocaleString('nb-NO', { maximumFractionDigits: 1 })} mill. kr`;
+  return isApproximate ? `ca. ${amount}` : amount; // converted from another currency
 }
 
-function formatDate(daysFromToday) {
-  const date = new Date();
-  date.setDate(date.getDate() + daysFromToday);
-  return date.toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric' });
+// text: a day (2027-01-31) or a point in time. The time of day is shown if there is one.
+function formatDate(text) {
+  if (!text) return 'Ikke oppgitt';
+  const date = new Date(text);
+  const day = date.toLocaleDateString('nb-NO', { timeZone: 'Europe/Oslo', day: 'numeric', month: 'short', year: 'numeric' });
+  const time = date.toLocaleTimeString('nb-NO', { timeZone: 'Europe/Oslo', hour: '2-digit', minute: '2-digit' });
+  return text.length === 10 || time === '00:00' ? day : `${day} kl. ${time}`;
 }
 
 function deadlineText(tender) {
   const days = tender.deadlineInDays;
+  if (days === null) return 'Uten frist';
   if (days < 0) return 'Frist utløpt';
-  const label = tender.deadlineType === 'participation' ? 'Søk om å delta' : 'Tilbudsfrist';
+  const label = { participation: 'Søk om å delta', tender: 'Tilbudsfrist' }[tender.deadlineType] || 'Frist';
   if (days === 0) return `${label}: i dag`;
+  if (days > 365) return `Åpen til ${tender.deadline.slice(0, 4)}`; // purchasing systems that stay open for years
   return `${label}: ${days} ${days === 1 ? 'dag' : 'dager'}`;
 }
 
 function urgency(days) {
+  if (days === null) return 'normal';
   if (days < 0) return 'passed';
   if (days <= 2) return 'critical';
   if (days <= 7) return 'soon';
@@ -98,7 +107,7 @@ function matchesFilters(tender) {
   if (!words.every((word) => text.includes(word))) return false;
 
   const country = $('filter-country').value;
-  if (country && (tender.country === 'NO') !== (country === 'no')) return false;
+  if (country && (tender.country === 'NOR') !== (country === 'no')) return false;
 
   const { value } = tender;
   switch ($('filter-value').value) {
@@ -110,10 +119,11 @@ function matchesFilters(tender) {
   }
 }
 
+const deadlineRank = ({ deadlineInDays: days }) => (days === null ? 1 : days < 0 ? 2 : 0);
 const SORTERS = {
   score: (a, b) => b.score - a.score,
-  // Nearest deadline first, passed deadlines last
-  deadline: (a, b) => (a.deadlineInDays < 0) - (b.deadlineInDays < 0) || a.deadlineInDays - b.deadlineInDays,
+  // Nearest deadline first, then unknown deadlines, passed deadlines last
+  deadline: (a, b) => deadlineRank(a) - deadlineRank(b) || a.deadlineInDays - b.deadlineInDays,
   // Highest value first, unknown values last
   value: (a, b) => (a.value === null) - (b.value === null) || b.value - a.value,
   published: (a, b) => a.publishedDaysAgo - b.publishedDaysAgo,
@@ -127,6 +137,61 @@ function sortedColumn(status) {
 function setSort(value) {
   sortBy = SORTERS[value] ? value : 'score';
   $('sort').value = sortBy;
+}
+
+// ---------- Fetching ----------
+
+let isFetching = false;
+let fetchError = '';
+
+function lastFetchedText() {
+  if (isFetching) return 'Henter fra Doffin og TED. Det tar opptil et minutt…';
+  const status = Store.fetchStatus();
+  if (!status) return '';
+  const time = new Date(status.fetchedAt).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return `Sist hentet: ${time} · ${status.added} ${status.added === 1 ? 'nytt' : 'nye'}`;
+}
+
+// Says clearly when something is missing, so an empty board is not mistaken for no tenders
+function fetchProblem() {
+  if (fetchError) return fetchError;
+  const status = Store.fetchStatus();
+  if (!status) return 'Ingen anbud er hentet ennå. Fyll ut søkeprofilen, og trykk «Hent nå».';
+  const failed = Object.entries(status.errors || {});
+  if (failed.length) return `Hentingen er ikke komplett. ${failed.map(([source, message]) => `${source}: ${message}`).join(' ')}`;
+  if (Date.now() - new Date(status.fetchedAt) > 36 * 60 * 60 * 1000) return 'Anbudene er ikke oppdatert på over et døgn. Trykk «Hent nå».';
+  if (status.isLimited) return 'Søket gir svært mange treff utenfor Norge. Bare de nyeste er tatt med. Velg færre land eller mer presise ord.';
+  return '';
+}
+
+function renderFetch() {
+  $('notice').textContent = isFetching ? '' : fetchProblem();
+  $('notice').hidden = !$('notice').textContent;
+  $('fetch').disabled = isFetching;
+}
+
+async function fetchNow() {
+  if (isFetching) return;
+  if (!Script.url()) {
+    fetchError = 'Koble til Apps Script først. Gå til Søkeprofil og trykk «Analyser nettsider».';
+    renderFetch();
+    return;
+  }
+  isFetching = true;
+  fetchError = '';
+  renderFetch();
+  renderBoard();
+  try {
+    await Store.flush(); // Apps Script reads your profile and columns from the spreadsheet
+    if (Store.hasUnsaved()) throw new Error('Endringene dine er ikke lagret ennå. Prøv igjen når det står «Lagret».');
+    await Script.call('fetch', { spreadsheetId: Store.spreadsheetId() });
+    await Store.refresh();
+  } catch (err) {
+    fetchError = err.message;
+  } finally {
+    isFetching = false;
+    showData();
+  }
 }
 
 // ---------- Board ----------
@@ -145,7 +210,7 @@ function createCard(tender) {
   top.append(el('div', 'card-title', tender.title), scoreBadge(tender.score));
 
   const meta = el('div', 'card-meta');
-  meta.append(el('span', '', `${formatValue(tender.value)} · ${tender.source}`));
+  meta.append(el('span', '', `${formatValue(tender)} · ${tender.source}`));
   if (tender.result) {
     meta.append(resultTag(tender.result));
   } else {
@@ -167,7 +232,7 @@ function createCard(tender) {
     open();
   });
   item.append(card);
-  if (tender.status === 'finished') {
+  if (canRemove(tender)) {
     const remove = el('button', 'icon-btn card-remove', '×');
     remove.type = 'button';
     remove.title = 'Fjern fra tavlen';
@@ -218,7 +283,7 @@ function renderBoard() {
   });
   const isFiltered = Boolean($('search').value.trim() || $('filter-country').value || $('filter-value').value);
   $('clear-filters').hidden = !isFiltered;
-  $('toolbar-status').textContent = isFiltered ? `Viser ${shown} av ${tenders.length} anbud` : 'Sist hentet: ikke koblet til ennå';
+  $('toolbar-status').textContent = isFiltered ? `Viser ${shown} av ${tenders.length} anbud` : lastFetchedText();
 }
 
 function selectTender(id) {
@@ -280,7 +345,10 @@ async function moveTender(id, status, beforeId = null) {
   renderDetails();
 }
 
-// ---------- Removing finished tenders ----------
+// ---------- Removing tenders ----------
+
+// Tenders you are working on must be moved first, so they are not removed by mistake
+const canRemove = (tender) => tender.status === 'new' || tender.status === 'finished';
 
 let toastTimer = null;
 
@@ -427,6 +495,8 @@ function renderDetails() {
       saveChanges({ [tender.id]: { result } });
       renderBoard();
     }));
+  }
+  if (canRemove(tender)) {
     const remove = el('button', 'btn btn-secondary btn-small', 'Fjern fra tavlen');
     remove.type = 'button';
     remove.addEventListener('click', () => removeTender(tender.id));
@@ -436,10 +506,10 @@ function renderDetails() {
 
   const facts = el('dl', 'facts');
   facts.append(
-    fact(tender.deadlineType === 'participation' ? 'Frist for å søke om å delta' : 'Tilbudsfrist', formatDate(tender.deadlineInDays)),
-    fact('Verdi', formatValue(tender.value)),
+    fact({ participation: 'Frist for å søke om å delta', tender: 'Tilbudsfrist' }[tender.deadlineType] || 'Frist', formatDate(tender.deadline)),
+    fact('Verdi', formatValue(tender)),
     fact('Sted', tender.place),
-    fact('Publisert', formatDate(-tender.publishedDaysAgo)),
+    fact('Publisert', formatDate(tender.published)),
     fact('Kilde', tender.source),
     fact('Poeng', `${tender.score} av 100`),
   );
@@ -448,15 +518,18 @@ function renderDetails() {
   const matches = el('div', 'tags');
   matches.append(...tender.matches.map((word) => el('span', 'tag match', word)));
   const links = el('div', 'tags');
-  tender.source.split(' + ').forEach((source) => {
-    const button = el('button', 'btn btn-secondary btn-small', `Åpne i ${source}`);
-    button.type = 'button';
-    button.disabled = true;
-    button.title = 'Lenker kommer med ekte anbud i fase 5';
-    links.append(button);
+  [
+    ['Doffin', tender.doffinId && `https://doffin.no/notices/${encodeURIComponent(tender.doffinId)}`],
+    ['TED', tender.tedId && `https://ted.europa.eu/en/notice/-/detail/${encodeURIComponent(tender.tedId)}`],
+  ].filter(([, url]) => url).forEach(([source, url]) => {
+    const link = el('a', 'btn btn-secondary btn-small', `Åpne i ${source}`);
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    links.append(link);
   });
   about.append(
-    el('div', 'field-label', 'Beskrivelse'), el('p', '', tender.description),
+    el('div', 'field-label', 'Beskrivelse'), el('p', 'description', tender.description || 'Ingen beskrivelse.'),
     el('div', 'field-label', 'Derfor fikk det treff'), matches,
     el('div', 'field-label', 'Lenker'), links,
   );
@@ -482,6 +555,7 @@ document.querySelectorAll('.nav-btn').forEach((button) => {
 });
 // ---------- Start ----------
 
+$('fetch').addEventListener('click', fetchNow);
 $('search').addEventListener('input', renderBoard);
 $('filter-country').addEventListener('change', renderBoard);
 $('filter-value').addEventListener('change', renderBoard);
@@ -516,6 +590,7 @@ function showData() {
   }
   Profile.render();
   Analysis.render();
+  renderFetch();
   renderBoard();
   renderDetails();
 }

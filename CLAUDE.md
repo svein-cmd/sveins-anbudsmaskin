@@ -29,7 +29,8 @@ uklarheter er avklart og Svein har sagt ja til en plan.
   informasjon fra Basis der (for eksempel priser, tilbudstekst eller kundedata).
 - `apps-script/Code.gs` er koden i Google Apps Script. Den limes inn for hånd, så si fra til Svein
   hver gang den endres (se `docs/fase-4.md`).
-- Google Apps Script henter anbud hver morgen, skriver til arket og sender e-post.
+- Google Apps Script henter anbud hver morgen, skriver til arket og sender e-post. Bare Apps Script
+  skriver til fanene `Anbud` og `Status`. Appen leser dem bare.
 - API-nøkler, søkeprofil og anbudsdata skal aldri ligge i repoet eller på nettsiden.
   Repoet skal være offentlig, fordi vi bruker gratis GitHub Pages.
 
@@ -54,7 +55,7 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 ## Kanban-tavle
 
 - Fire kolonner fra venstre: Nye, Skal by, Levert, Ferdig.
-- Kort i Ferdig har et resultat: Vunnet, Tapt eller Ikke aktuelt. De kan fjernes fra tavlen,
+- Kort i Ferdig har et resultat: Vunnet, Tapt eller Ikke aktuelt. Kort i Nye og Ferdig kan fjernes fra tavlen,
   med mulighet for å angre. Fjernede anbud skal ikke komme tilbake ved neste henting.
 - Detaljer for valgt kort vises i et panel i full bredde under tavlen.
 - Utseendet følger Task Manager (farger, katt, kort og paneler).
