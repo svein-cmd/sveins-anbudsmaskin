@@ -29,7 +29,7 @@ const SAMPLE_TENDERS = (() => {
 
   return rows.map(([status, title, buyer, place, value, days, score, source, matches, extra = {}], i) => ({
     id: `demo-${i + 1}`,
-    status, title, buyer, place, value, score, source, matches,
+    status, title, buyer, place, country: place === 'Danmark' ? 'DK' : 'NO', value, score, source, matches,
     deadlineInDays: days,
     publishedDaysAgo: Math.max(1, 4 + i - Math.min(days, 0)),
     deadlineType: 'tender', // 'tender' = bid deadline, 'participation' = deadline to ask to take part

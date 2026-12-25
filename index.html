@@ -6,7 +6,7 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=1">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body data-screen="signin">
   <!-- Sign-in. Real Google sign-in comes in phase 3. -->
@@ -37,28 +37,48 @@
         <button type="button" class="btn btn-secondary" id="signout">Logg ut</button>
       </div>
     </header>
-    <div class="demo-banner">Demo med oppdiktede anbud. Grå felt og knapper kommer i senere faser, og ingenting lagres.</div>
+    <div class="demo-banner">Demo med oppdiktede anbud. Endringer lagres bare i denne nettleseren.
+      <button type="button" class="link-btn" id="reset-demo">Nullstill demo</button>
+    </div>
+    <div class="error-banner" id="error-banner" role="alert" hidden></div>
 
     <!-- Page: board -->
     <main class="app-main" id="page-board">
       <div class="toolbar">
-        <input type="search" placeholder="Søk i anbud…" aria-label="Søk i anbud" disabled>
-        <select aria-label="Land" disabled><option>Alle land</option></select>
-        <select aria-label="Verdi" disabled><option>Alle verdier</option></select>
-        <select aria-label="Sortering" disabled><option>Sorter: Poeng</option></select>
-        <span class="last-fetched">Sist hentet: ikke koblet til ennå</span>
+        <input type="search" id="search" placeholder="Søk i anbud…" aria-label="Søk i anbud">
+        <select id="filter-country" aria-label="Land">
+          <option value="">Alle land</option>
+          <option value="no">Norge</option>
+          <option value="other">Resten av Europa</option>
+        </select>
+        <select id="filter-value" aria-label="Verdi">
+          <option value="">Alle verdier</option>
+          <option value="small">Under 5 mill.</option>
+          <option value="medium">5–20 mill.</option>
+          <option value="large">Over 20 mill.</option>
+          <option value="unknown">Ukjent verdi</option>
+        </select>
+        <select id="sort" aria-label="Sortering">
+          <option value="score">Sorter: Poeng</option>
+          <option value="deadline">Sorter: Frist</option>
+          <option value="value">Sorter: Verdi</option>
+          <option value="published">Sorter: Nyeste</option>
+          <option value="manual">Sorter: Egen rekkefølge</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-small" id="clear-filters" hidden>Nullstill filter</button>
+        <span class="last-fetched" id="toolbar-status" aria-live="polite"></span>
       </div>
 
       <section class="board" id="board" aria-label="Anbudstavle"></section>
 
-      <section class="panel" id="details" aria-label="Detaljer" aria-live="polite"></section>
+      <section class="panel" id="details" aria-label="Detaljer"></section>
     </main>
 
     <!-- Page: search profile -->
     <main class="app-main" id="page-profile" hidden>
       <div class="profile-grid">
         <section class="panel wide">
-          <div class="panel-header"><h2>Nettsider</h2></div>
+          <div class="panel-header"><h2>Nettsider</h2><span class="tag">Søkeprofilen kan endres fra fase 4</span></div>
           <p class="hint">Legg inn nettsiden til bedriften. Appen finner tjenestene dere leverer og foreslår søkeord. Ingenting brukes før du har godkjent det.</p>
           <div class="inline-form">
             <input type="url" placeholder="https://www.dinbedrift.no" aria-label="Nettadresse" disabled>
@@ -97,7 +117,23 @@
     </main>
   </div>
 
-  <script src="js/sample-data.js?v=1"></script>
-  <script src="js/app.js?v=1"></script>
+  <!-- Asked when a tender is moved to "Ferdig" -->
+  <dialog id="result-dialog" class="dialog" aria-labelledby="result-heading">
+    <form method="dialog">
+      <h2 id="result-heading">Hvordan gikk det?</h2>
+      <p class="hint" id="result-title"></p>
+      <div class="dialog-choices">
+        <button class="btn btn-secondary" value="Vunnet">Vunnet</button>
+        <button class="btn btn-secondary" value="Tapt">Tapt</button>
+        <button class="btn btn-secondary" value="Ikke aktuelt">Ikke aktuelt</button>
+      </div>
+      <button class="link-btn" value="">Avbryt</button>
+    </form>
+  </dialog>
+
+  <script src="vendor/Sortable.min.js?v=2"></script>
+  <script src="js/sample-data.js?v=2"></script>
+  <script src="js/storage.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
 </body>
 </html>
