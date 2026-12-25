@@ -234,13 +234,34 @@ textarea { resize: vertical; }
 .nav-btn:hover { color: var(--teal-dark); }
 .nav-btn[aria-current="page"] { background: var(--teal-light); color: var(--teal-dark); }
 .notice {
-  padding: 8px 16px;
-  text-align: center;
-  font-size: 13px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  font-weight: 600;
   background: #fff4d6;
   color: #7a5a00;
   border-bottom: 1px solid #f3dc9a;
 }
+.notice[hidden] { display: none; }
+.notice-working { background: var(--teal-dark); color: #fff; border-color: var(--teal-dark); }
+.notice-done { background: #e3f5e8; color: #1e6b35; border-color: #b9e2c5; }
+.notice-error { background: #fdeaea; color: #a32626; border-color: #f3c2c2; }
+.notice-time { font-variant-numeric: tabular-nums; }
+.notice-time:empty { display: none; }
+.spinner { display: none; }
+.notice-working .spinner {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 3px solid rgb(255 255 255 / 35%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- Toolbar ---------- */
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -253,7 +274,24 @@ select {
   border-radius: 8px;
   background: #fff;
 }
-.last-fetched { margin-left: auto; font-size: 12px; color: var(--muted); }
+.last-fetched {
+  --dot: #2e9e52;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.last-fetched:empty { display: none; }
+.last-fetched::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+.last-fetched[data-kind="working"] { --dot: var(--teal); }
+.last-fetched[data-kind="warning"] { --dot: #e0a100; }
+.last-fetched[data-kind="error"] { --dot: #d23b3b; }
 
 /* ---------- Board: four equal columns ---------- */
 .board {

@@ -330,7 +330,7 @@ const COUNTRY_NAMES = {
   MLT: 'Malta', NLD: 'Nederland', POL: 'Polen', PRT: 'Portugal', ROU: 'Romania', SVK: 'Slovakia', SVN: 'Slovenia',
   ESP: 'Spania', LIE: 'Liechtenstein',
 };
-const NORDIC = ['NOR', 'SWE', 'DNK', 'FIN', 'ISL'];
+const SEPARATE_CHOICES = ['NOR', 'SWE', 'DNK', 'FIN', 'ISL', 'DEU']; // the rest are chosen together, as OTHER
 const COUNTIES = {
   NO020: 'Innlandet', NO060: 'Trøndelag', NO071: 'Nordland', NO072: 'Troms', NO073: 'Finnmark', NO081: 'Oslo',
   NO083: 'Østfold', NO084: 'Akershus', NO085: 'Buskerud', NO092: 'Agder', NO093: 'Vestfold', NO094: 'Telemark',
@@ -425,7 +425,7 @@ const daysAgo = (days) => formatDay(new Date(Date.now() - days * 24 * 60 * 60 * 
 
 function foreignCountries(chosen) {
   const all = chosen.filter((code) => COUNTRY_NAMES[code] && code !== 'NOR');
-  return chosen.indexOf('OTHER') >= 0 ? all.concat(Object.keys(COUNTRY_NAMES).filter((code) => NORDIC.indexOf(code) < 0)) : all;
+  return chosen.indexOf('OTHER') >= 0 ? all.concat(Object.keys(COUNTRY_NAMES).filter((code) => SEPARATE_CHOICES.indexOf(code) < 0)) : all;
 }
 
 const isBusy = (response) => response.getResponseCode() === 429 || response.getResponseCode() >= 500;

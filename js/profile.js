@@ -8,6 +8,7 @@ const Profile = (() => {
     ['DNK', 'Danmark'],
     ['FIN', 'Finland'],
     ['ISL', 'Island'],
+    ['DEU', 'Tyskland'],
     ['OTHER', 'Resten av EU/EØS'],
   ];
 

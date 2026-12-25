@@ -141,11 +141,14 @@ function setSort(value) {
 
 // ---------- Fetching ----------
 
+const DONE_MESSAGE_MS = 15 * 1000;
+
 let isFetching = false;
 let fetchError = '';
+let doneMessage = ''; // shown for a while after a fetch
 
 function lastFetchedText() {
-  if (isFetching) return 'Henter fra Doffin og TED. Det kan ta noen minutter…';
+  if (isFetching) return 'Henter nå…';
   const status = Store.fetchStatus();
   if (!status) return '';
   const time = new Date(status.fetchedAt).toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -154,7 +157,6 @@ function lastFetchedText() {
 
 // Says clearly when something is missing, so an empty board is not mistaken for no tenders
 function fetchProblem() {
-  if (fetchError) return fetchError;
   const status = Store.fetchStatus();
   if (!status) return 'Ingen anbud er hentet ennå. Fyll ut søkeprofilen, og trykk «Hent nå».';
   const failed = Object.entries(status.errors || {});
@@ -164,10 +166,50 @@ function fetchProblem() {
   return '';
 }
 
+// The bar at the top: what is happening now, or what needs your attention
+function currentNotice() {
+  if (isFetching) return { kind: 'working', text: 'Henter anbud fra Doffin og TED. Det kan ta noen minutter, så la siden stå åpen.' };
+  if (fetchError) return { kind: 'error', text: fetchError };
+  const problem = fetchProblem();
+  if (problem) return { kind: 'warning', text: [doneMessage, problem].filter(Boolean).join(' ') };
+  return { kind: 'done', text: doneMessage };
+}
+
 function renderFetch() {
-  $('notice').textContent = isFetching ? '' : fetchProblem();
-  $('notice').hidden = !$('notice').textContent;
+  const { kind, text } = currentNotice();
+  $('notice').className = `notice notice-${kind}`;
+  $('notice').hidden = !text;
+  $('notice-text').textContent = text;
   $('fetch').disabled = isFetching;
+  $('fetch').textContent = isFetching ? 'Henter…' : 'Hent nå';
+  $('toolbar-status').dataset.kind = kind;
+}
+
+// Counts the time, so you can see that something is happening. Returns a function that stops it.
+function startClock() {
+  const start = Date.now();
+  const show = () => {
+    const seconds = Math.floor((Date.now() - start) / 1000);
+    $('notice-time').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  };
+  show();
+  const timer = setInterval(show, 1000);
+  return () => {
+    clearInterval(timer);
+    $('notice-time').textContent = '';
+  };
+}
+
+function showDone() {
+  const { added } = Store.fetchStatus() || { added: 0 };
+  const count = { 0: 'Ingen nye anbud', 1: '1 nytt anbud' }[added] || `${added} nye anbud`;
+  const message = `Hentingen er ferdig. ${count}.`;
+  doneMessage = message;
+  setTimeout(() => {
+    if (doneMessage !== message) return;
+    doneMessage = '';
+    renderFetch();
+  }, DONE_MESSAGE_MS);
 }
 
 async function fetchNow() {
@@ -179,6 +221,8 @@ async function fetchNow() {
   }
   isFetching = true;
   fetchError = '';
+  doneMessage = '';
+  const stopClock = startClock();
   renderFetch();
   renderBoard();
   try {
@@ -186,9 +230,11 @@ async function fetchNow() {
     if (Store.hasUnsaved()) throw new Error('Endringene dine er ikke lagret ennå. Prøv igjen når det står «Lagret».');
     await Script.call('fetch', { spreadsheetId: Store.spreadsheetId() });
     await Store.refresh();
+    showDone();
   } catch (err) {
     fetchError = err.message;
   } finally {
+    stopClock();
     isFetching = false;
     showData();
   }

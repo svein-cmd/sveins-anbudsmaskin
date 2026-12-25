@@ -6,7 +6,7 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body data-screen="loading">
   <!-- Shown while loading -->
@@ -57,7 +57,11 @@
         <button type="button" class="btn btn-secondary" id="signout">Logg ut</button>
       </div>
     </header>
-    <div class="notice" id="notice" role="status" hidden></div>
+    <div class="notice" id="notice" hidden>
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="notice-text" role="status"></span>
+      <span class="notice-time" id="notice-time" aria-hidden="true"></span>
+    </div>
 
     <!-- Page: board -->
     <main class="app-main" id="page-board">
@@ -239,15 +243,15 @@
   </dialog>
 
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="vendor/Sortable.min.js?v=9"></script>
-  <script src="js/config.js?v=9"></script>
-  <script src="js/auth.js?v=9"></script>
-  <script src="js/storage.js?v=9"></script>
-  <script src="js/script-api.js?v=9"></script>
-  <script src="js/cpv.js?v=9"></script>
-  <script src="js/profile.js?v=9"></script>
-  <script src="js/analysis.js?v=9"></script>
-  <script src="js/resize.js?v=9"></script>
-  <script src="js/app.js?v=9"></script>
+  <script src="vendor/Sortable.min.js?v=10"></script>
+  <script src="js/config.js?v=10"></script>
+  <script src="js/auth.js?v=10"></script>
+  <script src="js/storage.js?v=10"></script>
+  <script src="js/script-api.js?v=10"></script>
+  <script src="js/cpv.js?v=10"></script>
+  <script src="js/profile.js?v=10"></script>
+  <script src="js/analysis.js?v=10"></script>
+  <script src="js/resize.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>
