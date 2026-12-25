@@ -271,8 +271,9 @@ select {
 .column .count { background: var(--count-bg); color: var(--count-text); }
 
 /* ---------- Cards ---------- */
-.card { display: block; width: 100%; padding: 10px 12px; font: inherit; color: inherit; text-align: left; flex: none; }
-.card-list li { display: flex; flex: none; }
+.card { padding: 10px 12px; cursor: grab; }
+.card-list li { flex: none; }
+.card-ghost { opacity: 0.4; }
 .card-top { display: flex; align-items: flex-start; gap: 8px; }
 .card-top .card-title { flex: 1; }
 .card-buyer { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
@@ -366,6 +367,46 @@ body:not([data-screen="signin"]) .signin-screen { display: none; }
 .signin-card p { color: var(--muted); line-height: 1.5; }
 .signin-card .brand-tagline { font-size: 14px; color: var(--teal); }
 .btn-large { padding: 12px 24px; font-size: 15px; }
+
+/* ---------- Phase 2: editing, filters and dialog ---------- */
+.link-btn {
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.error-banner {
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  background: #fdecea;
+  color: #a93226;
+}
+.column .empty-hint { display: none; margin: 0; font-size: 13px; color: var(--muted); }
+.column.is-empty .empty-hint { display: block; }
+.detail-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.detail-actions label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.detail-actions select { padding: 5px 8px; font-size: 13px; font-weight: 400; color: var(--ink); }
+.save-status { font-size: 12px; font-weight: 400; color: var(--teal-dark); }
+.checklist + .inline-form { margin-top: 8px; }
+.checklist label { cursor: pointer; overflow-wrap: anywhere; }
+.checklist li.is-done label { color: var(--muted); text-decoration: line-through; }
+.dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border: none;
+  border-radius: var(--radius);
+  box-shadow: 0 20px 50px rgba(29, 43, 54, 0.25);
+  color: var(--ink);
+}
+.dialog::backdrop { background: rgba(29, 43, 54, 0.45); }
+.dialog h2 { font-size: 17px; margin-bottom: 4px; }
+.dialog-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
+.dialog-choices .btn { flex: 1; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {

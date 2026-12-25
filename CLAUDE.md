@@ -13,7 +13,9 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 
 ## Teknisk
 
-- Ren HTML, CSS og JavaScript på GitHub Pages, uten byggesteg.
+- Ren HTML, CSS og JavaScript på GitHub Pages, uten byggesteg. SortableJS (dra og slipp)
+  ligger i `vendor/`.
+- `js/storage.js` er datalaget. Hentede anbud og mine egne data lagres hver for seg.
 - Gjenbruk innlogging og datalag fra `svein-cmd/task-manager` (`js/auth.js`, `js/storage.js`).
   Bruk egne navn i `localStorage` (ikke `tm.`), så appene ikke blander data.
 - Jeg logger inn med min private Google-konto, som i Task Manager. Bare jeg bruker appen nå.
@@ -77,5 +79,5 @@ kobling til Task Manager og flere brukere.
 
 ## Versjonsnummer
 
-`index.html` laster CSS og JS med et versjonsnummer (`?v=1`). Øk det alle steder ved hver
+`index.html` laster CSS og JS med et versjonsnummer (for eksempel `?v=2`). Øk det alle steder ved hver
 endring i CSS eller JS, så nettleseren ikke bruker gamle filer.
