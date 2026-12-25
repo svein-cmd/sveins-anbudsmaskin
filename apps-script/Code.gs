@@ -69,9 +69,9 @@ function ping() {
 
 // Run this from the editor once after pasting new code, so Google can ask for the access it needs
 function authorize() {
-  SpreadsheetApp.getActiveSpreadsheet();
-  ScriptApp.getProjectTriggers();
-  UrlFetchApp.fetch('https://api.ted.europa.eu', { muteHttpExceptions: true });
+  // Stops and asks again if a box was left unticked: spreadsheets, daily schedule, other websites
+  const access = ['spreadsheets', 'script.scriptapp', 'script.external_request'];
+  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, access.map((name) => `https://www.googleapis.com/auth/${name}`));
   console.log(`Tilgang er gitt for ${Session.getEffectiveUser().getEmail()}.`);
   ['CLAUDE_API_KEY', 'DOFFIN_API_KEY'].forEach((name) => console.log(`${name}: ${secret(name) ? 'på plass' : 'MANGLER'}`));
 }
