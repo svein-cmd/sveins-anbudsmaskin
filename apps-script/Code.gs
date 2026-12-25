@@ -2,7 +2,8 @@
 //
 // 1. Fetches tenders from Doffin and TED every morning, gives them points and saves the ones that
 //    fit your search profile in the spreadsheet.
-// 2. Reads the company's websites and asks Claude for suggested search words.
+// 2. Sends you an email about new tenders and deadlines.
+// 3. Reads the company's websites and asks Claude for suggested search words.
 // The web page cannot do this itself: browsers block reading other sites, and a key on a public
 // page is not secret.
 //
@@ -31,7 +32,7 @@ function doPost(event) {
   try {
     const request = JSON.parse(event.postData.contents);
     checkOwner(request.token);
-    const actions = { ping: ping, fetch: fetchNow, read: readWebsites, analyze: analyze };
+    const actions = { ping: ping, fetch: fetchNow, testmail: sendTestMail, read: readWebsites, analyze: analyze };
     if (!Object.prototype.hasOwnProperty.call(actions, request.action)) throw new UserError('Ukjent forespørsel.');
     return reply(Object.assign({ ok: true }, actions[request.action](request)));
   } catch (err) {
@@ -69,9 +70,15 @@ function ping() {
 
 // Run this from the editor once after pasting new code, so Google can ask for the access it needs
 function authorize() {
-  // Stops and asks again if a box was left unticked: spreadsheets, daily schedule, other websites
-  const access = ['spreadsheets', 'script.scriptapp', 'script.external_request'];
-  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, access.map((name) => `https://www.googleapis.com/auth/${name}`));
+  // Spreadsheets, daily schedule, other websites and sending email. The same list is in appsscript.json.
+  const access = ['spreadsheets', 'script.scriptapp', 'script.external_request', 'script.send_mail']
+    .map((name) => `https://www.googleapis.com/auth/${name}`);
+  const info = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL, access);
+  if (info.getAuthorizationStatus() === ScriptApp.AuthorizationStatus.REQUIRED) {
+    // Google does not always ask again when it has an old approval, so remove that one first
+    ScriptApp.invalidateAuth();
+    throw new Error('Tilgangen er nullstilt. Last siden på nytt, kjør authorize en gang til, og kryss av alle boksene. Kommer dette igjen, mangler den nye appsscript.json.');
+  }
   console.log(`Tilgang er gitt for ${Session.getEffectiveUser().getEmail()}.`);
   ['CLAUDE_API_KEY', 'DOFFIN_API_KEY'].forEach((name) => console.log(`${name}: ${secret(name) ? 'på plass' : 'MANGLER'}`));
 }
@@ -341,35 +348,64 @@ const KRONER = { NOK: 1, EUR: 11.5, SEK: 1.05, DKK: 1.55, ISK: 0.08, PLN: 2.7, C
 
 // The "Hent nå" button. Also remembers the spreadsheet and turns on the daily fetch.
 function fetchNow(request) {
+  const id = checkSpreadsheetId(request);
+  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', id);
+  // Made again each time, so the daily fetch always uses the version of the code you published last
+  removeTriggers('dailyFetch');
+  ScriptApp.newTrigger('dailyFetch').timeBased().everyDays(1).atHour(FETCH_HOUR).inTimezone(TIME_ZONE).create();
+  const status = fetchTenders(id);
+  const isFinal = planRetry(status, MAX_RETRIES);
+  try {
+    sendMail(id, status, isFinal); // only sends what an earlier morning is still waiting for
+  } catch (err) {
+    console.error(err); // the tenders are saved, so the button should still say that it worked
+  }
+  return { status: status };
+}
+
+function checkSpreadsheetId(request) {
   const id = String(request.spreadsheetId || '');
   if (!/^[\w-]{20,}$/.test(id)) throw new UserError('Fant ikke Google-arket. Last siden på nytt og prøv igjen.');
-  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', id);
-  if (!ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === 'dailyFetch')) {
-    ScriptApp.newTrigger('dailyFetch').timeBased().everyDays(1).atHour(FETCH_HOUR).inTimezone(TIME_ZONE).create();
-  }
-  return { status: fetchAndRetryLater(id, MAX_RETRIES) };
+  return id;
+}
+
+function removeTriggers(name) {
+  ScriptApp.getProjectTriggers().filter((trigger) => trigger.getHandlerFunction() === name).forEach((trigger) => ScriptApp.deleteTrigger(trigger));
 }
 
 // Started by Google every morning
 function dailyFetch() {
   const id = secret('SPREADSHEET_ID');
-  if (id) fetchAndRetryLater(id, MAX_RETRIES);
+  if (!id) return;
+  startMailDay(id);
+  fetchAndMail(id, MAX_RETRIES);
 }
 
 // Started an hour after a fetch where a source failed
 function retryFetch() {
   const id = secret('SPREADSHEET_ID');
-  if (id) fetchAndRetryLater(id, Number(secret('RETRIES_LEFT')) || 0);
+  if (id) fetchAndMail(id, Number(secret('RETRIES_LEFT')) || 0);
 }
 
-function fetchAndRetryLater(id, retriesLeft) {
-  const status = fetchTenders(id);
-  ScriptApp.getProjectTriggers().filter((trigger) => trigger.getHandlerFunction() === 'retryFetch').forEach((trigger) => ScriptApp.deleteTrigger(trigger));
-  if (Object.keys(status.errors).length && retriesLeft > 0) {
-    PropertiesService.getScriptProperties().setProperty('RETRIES_LEFT', String(retriesLeft - 1));
-    ScriptApp.newTrigger('retryFetch').timeBased().after(RETRY_AFTER_MS).create();
+function fetchAndMail(id, retriesLeft) {
+  let status;
+  try {
+    status = fetchTenders(id);
+  } catch (err) {
+    // Nobody is watching, so report it by email if it lasts
+    console.error(err);
+    status = { errors: { Hentingen: err instanceof UserError ? err.message : 'Noe gikk galt i Apps Script.' } };
   }
-  return status;
+  sendMail(id, status, planRetry(status, retriesLeft));
+}
+
+// Try again in an hour if a source failed. Returns true when there is nothing more to wait for.
+function planRetry(status, retriesLeft) {
+  removeTriggers('retryFetch');
+  if (!Object.keys(status.errors).length || retriesLeft <= 0) return true;
+  PropertiesService.getScriptProperties().setProperty('RETRIES_LEFT', String(retriesLeft - 1));
+  ScriptApp.newTrigger('retryFetch').timeBased().after(RETRY_AFTER_MS).create();
+  return false;
 }
 
 function fetchTenders(spreadsheetId) {
@@ -764,9 +800,14 @@ function readRows(file, name) {
   });
 }
 
-function readProfile(file) {
+function readSettings(file) {
   const settings = {};
   readRows(file, 'Innstillinger').forEach((row) => { settings[row.navn] = row.verdi; });
+  return settings;
+}
+
+function readProfile(file) {
+  const settings = readSettings(file);
   const list = (name) => {
     try {
       const value = JSON.parse(settings[name]);
@@ -820,4 +861,187 @@ function writeRows(file, name, rows) {
   const oldRows = sheet.getLastRow();
   sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
   if (oldRows > rows.length) sheet.getRange(rows.length + 1, 1, oldRows - rows.length, sheet.getLastColumn()).clearContent();
+}
+
+// ---------- Email ----------
+// New tenders are sent on the days you have chosen, and only if there are any.
+// Deadlines and sources that do not work are sent on any morning.
+
+const APP_URL = 'https://svein-cmd.github.io/sveins-anbudsmaskin/';
+const ALERT_DAYS = [2, 7]; // days before the deadline, for tenders in "Skal by"
+const FAILING_MS = 20 * 60 * 60 * 1000; // report a source that has failed since yesterday
+const MAX_IN_MAIL = 15;
+const MONTHS = ['jan.', 'feb.', 'mars', 'april', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'];
+
+// What we need to remember between the mornings:
+// { newSince: time, isWaiting: true when today's new tenders are not sent yet,
+//   alerts: { [id|deadline|days]: true }, failing: { [source]: { since: time, isTold } } }
+function readMailState() {
+  let state = {};
+  try {
+    state = JSON.parse(secret('MAIL_STATE')) || {};
+  } catch (err) {
+    // Nothing saved yet
+  }
+  return Object.assign({ newSince: null, isWaiting: false, alerts: {}, failing: {} }, state);
+}
+
+const saveMailState = (state) => PropertiesService.getScriptProperties().setProperty('MAIL_STATE', JSON.stringify(state));
+
+function startMailDay(id) {
+  let settings = {};
+  try {
+    settings = readSettings(SpreadsheetApp.openById(id));
+  } catch (err) {
+    console.error(err); // the fetch reports it
+  }
+  const today = Number(Utilities.formatDate(new Date(), TIME_ZONE, 'u')) % 7; // 0 is Sunday, as in the app
+  const frequency = settings.emailFrequency || 'daily';
+  const chosenDay = frequency === 'wednesday' ? 3 : Number(settings.emailDay === undefined || settings.emailDay === '' ? 1 : settings.emailDay);
+  if (frequency !== 'daily' && today !== chosenDay) return;
+  const state = readMailState();
+  state.isWaiting = true;
+  // The first time: what came since the last time you could have got an email
+  if (!state.newSince) state.newSince = new Date(Date.now() - (frequency === 'daily' ? 1 : 7) * 24 * 60 * 60 * 1000).toISOString();
+  saveMailState(state);
+}
+
+const daysLeft = (tender) => (tender.deadline
+  ? Math.round((Date.parse(formatDay(new Date(tender.deadline))) - Date.parse(formatDay(new Date()))) / (24 * 60 * 60 * 1000))
+  : null);
+
+// isFinal: false when a source is tried again in an hour. The new tenders wait for that.
+function sendMail(id, status, isFinal) {
+  const state = readMailState();
+  const now = new Date().toISOString();
+
+  const failing = {};
+  Object.keys(status.errors).forEach((source) => { failing[source] = state.failing[source] || { since: now, isTold: false }; });
+  state.failing = failing;
+  const problems = Object.keys(failing).filter((source) => isFinal && !failing[source].isTold && Date.now() - Date.parse(failing[source].since) > FAILING_MS);
+  saveMailState(state); // remember since when, also if the rest should fail
+
+  const file = SpreadsheetApp.openById(id);
+  const tenders = readTenders(file);
+  const columns = {};
+  readRows(file, 'MineData').forEach((row) => { if (String(row.removed).toUpperCase() !== 'TRUE') columns[row.id] = row.status; });
+
+  const alerts = {};
+  const deadlines = tenders.filter((tender) => {
+    const days = daysLeft(tender);
+    if (columns[tender.id] !== 'bidding' || days === null || days < 0) return false;
+    const limit = ALERT_DAYS.find((alertDays) => days <= alertDays);
+    if (!limit) return false;
+    // With the deadline in the key, you are told again if it is moved
+    const key = `${tender.id}|${String(tender.deadline).slice(0, 10)}|${limit}`;
+    alerts[key] = true;
+    return !state.alerts[key];
+  }).sort((a, b) => daysLeft(a) - daysLeft(b));
+
+  let fresh = [];
+  if (state.isWaiting && isFinal) {
+    const touched = readTouched(file);
+    fresh = tenders.filter((tender) => tender.firstSeen > state.newSince && !touched[tender.id]).sort((a, b) => b.score - a.score);
+  }
+
+  if (fresh.length || deadlines.length || problems.length) {
+    deliver(composeMail(fresh, deadlines, problems.map((source) => `${source}: ${status.errors[source]}`)));
+  }
+  // Only after it is sent, so nothing is lost if the sending fails
+  if (state.isWaiting && isFinal) {
+    state.isWaiting = false;
+    state.newSince = now;
+  }
+  problems.forEach((source) => { state.failing[source].isTold = true; });
+  state.alerts = alerts;
+  saveMailState(state);
+}
+
+// The button on the "Søkeprofil" page. Shows how it looks, and changes nothing.
+function sendTestMail(request) {
+  const file = SpreadsheetApp.openById(checkSpreadsheetId(request));
+  const tenders = readTenders(file);
+  if (!tenders.length) throw new UserError('Ingen anbud er hentet ennå. Trykk «Hent nå» på tavlen først.');
+  const touched = readTouched(file);
+  const mail = composeMail(tenders.filter((tender) => !touched[tender.id]).slice(0, 5), [], []);
+  mail.subject = `Prøve: ${mail.subject}`;
+  try {
+    deliver(mail);
+  } catch (err) {
+    console.error(err);
+    throw new UserError('Apps Script fikk ikke sende e-post. Kjør «authorize» i Apps Script, og publiser en ny versjon.');
+  }
+  return {};
+}
+
+function deliver(mail) {
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: mail.subject, body: mail.text, htmlBody: mail.html, name: "Svein's Anbudsmaskin" });
+}
+
+function describeDeadline(tender) {
+  const days = daysLeft(tender);
+  if (days === null) return 'Uten frist';
+  const [year, month, day] = formatDay(new Date(tender.deadline)).split('-').map(Number);
+  const label = { participation: 'Søk om å delta', tender: 'Tilbudsfrist' }[tender.deadlineType] || 'Frist';
+  const left = days === 0 ? 'i dag' : days === 1 ? 'i morgen' : `om ${days} dager`;
+  const date = `${label}: ${day}. ${MONTHS[month - 1]} ${year}`;
+  return days > 365 ? date : `${date} (${left})`;
+}
+
+function describeValue(tender) {
+  if (!tender.value) return 'Ukjent verdi';
+  const millions = (Math.round(tender.value / 1e5) / 10).toString().replace('.', ',');
+  return `${tender.isApproximate ? 'ca. ' : ''}${millions} mill. kr`;
+}
+
+// The titles come from outside, so they must never be read as HTML
+const escapeHtml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function composeMail(fresh, deadlines, problems) {
+  const count = (number, one, many) => (number === 1 ? `1 ${one}` : `${number} ${many}`);
+  const subject = [
+    deadlines.length ? count(deadlines.length, 'frist nærmer seg', 'frister nærmer seg') : '',
+    fresh.length ? count(fresh.length, 'nytt anbud', 'nye anbud') : '',
+    problems.length ? 'hentingen feiler' : '',
+  ].filter(Boolean).join(', ');
+
+  const link = (tender) => (tender.doffinId
+    ? `https://doffin.no/notices/${encodeURIComponent(tender.doffinId)}`
+    : `https://ted.europa.eu/en/notice/-/detail/${encodeURIComponent(tender.tedId)}`);
+  const facts = (tender) => [tender.buyer, tender.place, describeValue(tender)].filter(Boolean).join(' · ');
+  const text = [];
+  const html = [];
+  const addList = (title, tenders, more) => {
+    if (!tenders.length) return;
+    text.push(title.toUpperCase(), '');
+    html.push(`<h2 style="font-size:17px;margin:24px 0 8px">${escapeHtml(title)}</h2>`);
+    tenders.forEach((tender) => {
+      text.push(tender.title, facts(tender), `${describeDeadline(tender)} · ${tender.score} poeng`, link(tender), '');
+      const isUrgent = daysLeft(tender) !== null && daysLeft(tender) <= 7;
+      html.push(`<div style="border:1px solid #e2e6ea;border-radius:8px;padding:12px 14px;margin:0 0 8px">
+<a href="${escapeHtml(link(tender))}" style="color:#176b75;font-weight:bold;text-decoration:none">${escapeHtml(tender.title)}</a>
+<div style="color:#5f6b76;font-size:14px;margin-top:4px">${escapeHtml(facts(tender))}</div>
+<div style="font-size:14px;margin-top:4px"><span style="color:${isUrgent ? '#b4371c' : '#1f2933'}">${escapeHtml(describeDeadline(tender))}</span> · ${Number(tender.score) || 0} poeng</div>
+</div>`);
+    });
+    if (more > 0) {
+      text.push(`… og ${more} til på tavlen.`, '');
+      html.push(`<p style="font-size:14px">… og ${more} til på tavlen.</p>`);
+    }
+  };
+
+  if (problems.length) {
+    text.push('HENTINGEN FEILER', '', ...problems, 'Anbud kan mangle. Skriptet prøver igjen hver morgen.', '');
+    html.push(`<div style="background:#fff4d6;color:#7a5a00;border-radius:8px;padding:12px 14px"><b>Hentingen har feilet siden i går</b><br>${problems.map(escapeHtml).join('<br>')}<br>Anbud kan mangle. Skriptet prøver igjen hver morgen.</div>`);
+  }
+  addList('Frister i «Skal by»', deadlines, 0);
+  addList('Nye anbud', fresh.slice(0, MAX_IN_MAIL), fresh.length - MAX_IN_MAIL);
+  text.push(`Åpne tavlen: ${APP_URL}`);
+  html.push(`<p style="margin:20px 0"><a href="${APP_URL}" style="background:#176b75;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Åpne tavlen</a></p>
+<p style="color:#5f6b76;font-size:12px">Du velger hvor ofte du vil ha e-post under «Søkeprofil».</p>`);
+  return {
+    subject: `Anbudsmaskin: ${subject || 'ingen nye anbud'}`,
+    text: text.join('\n'),
+    html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2933;max-width:640px">${html.join('\n')}</div>`,
+  };
 }

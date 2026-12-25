@@ -153,6 +153,27 @@ const Profile = (() => {
     $('email-day-label').hidden = emailFrequency !== 'weekly';
   }
 
+  async function sendTestEmail() {
+    const show = (text, isError = false) => {
+      $('email-message').textContent = text;
+      $('email-message').className = isError ? 'form-message' : 'hint';
+    };
+    if (!Script.url()) {
+      show('Koble til Apps Script først, med «Analyser nettsider» øverst på siden.', true);
+      return;
+    }
+    $('email-test').disabled = true;
+    show('Sender…');
+    try {
+      await Script.call('testmail', { spreadsheetId: Store.spreadsheetId() });
+      show(`Sendt til ${Auth.email()}. Finner du den ikke, så se i søppelposten.`);
+    } catch (err) {
+      show(err.message, true);
+    } finally {
+      $('email-test').disabled = false;
+    }
+  }
+
   function saveEmail() {
     Store.saveSettings({ emailFrequency: $('email-frequency').value, emailDay: $('email-day').value });
     renderEmail();
@@ -172,6 +193,7 @@ const Profile = (() => {
       });
       $('email-frequency').addEventListener('change', saveEmail);
       $('email-day').addEventListener('change', saveEmail);
+      $('email-test').addEventListener('click', sendTestEmail);
     },
 
     render() {
