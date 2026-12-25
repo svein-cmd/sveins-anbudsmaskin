@@ -264,6 +264,8 @@ function createCard(tender) {
     deadline.dataset.urgency = urgency(tender.deadlineInDays);
     meta.append(deadline);
   }
+  const assessment = Store.assessment(tender.id);
+  if (assessment) meta.append(Assess.createTag(assessment));
 
   card.append(top, el('div', 'card-buyer', tender.buyer), meta);
   const open = () => {
@@ -575,14 +577,14 @@ function renderDetails() {
     links.append(link);
   });
   about.append(
-    el('div', 'field-label', 'Beskrivelse'), el('p', 'description', tender.description || 'Ingen beskrivelse.'),
+    Assess.createDescription(tender),
     el('div', 'field-label', 'Derfor fikk det treff'), matches,
     el('div', 'field-label', 'Lenker'), links,
   );
 
   const grid = el('div', 'detail-grid');
   grid.append(about, createNotes(tender), createChecklist(tender));
-  panel.replaceChildren(header, facts, grid);
+  panel.replaceChildren(header, facts, Assess.createAssessment(tender), grid);
 }
 
 // ---------- Navigation ----------

@@ -368,6 +368,9 @@ select {
 }
 .tag[data-result="Vunnet"] { background: #e3f4e8; color: #23693a; }
 .tag[data-result="Tapt"] { background: #fdecea; color: #a93226; }
+.tag[data-fit="good"] { background: #e3f4e8; color: #23693a; }
+.tag[data-fit="possible"] { background: #fff4d6; color: #7a5a00; }
+.tag[data-fit="poor"] { background: #fdecea; color: #a93226; }
 
 /* ---------- Details below the board ---------- */
 .detail-title { font-size: 17px; overflow-wrap: anywhere; }
@@ -391,6 +394,34 @@ select {
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .match { background: var(--teal-light); color: var(--teal-dark); font-size: 12px; }
 .checklist label { flex: 1; }
+
+/* The AI assessment and the translation (js/assess.js) */
+.assessment-box { margin-bottom: 18px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; }
+.assessment-box p { margin: 0; line-height: 1.5; }
+.assessment-box > * + *, .assessment > * + * { margin-top: 8px; }
+.assessment-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.assessment-header .field-label, .description-header .field-label { margin: 0; }
+.assessment-top .tag { font-size: 12px; margin-right: 4px; }
+.assessment-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; }
+.assessment-lists ul { margin: 0; padding-left: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.spinner-dark {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 2px solid var(--teal-light);
+  border-top-color: var(--teal);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+.description-header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.segments { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.segment { border: 0; border-radius: 0; background: #fff; color: var(--ink); }
+.segment + .segment { border-left: 1px solid var(--border); }
+.segment[aria-pressed="true"] { background: var(--teal); color: #fff; }
+.segment:focus-visible { outline-offset: -3px; }
+.detail-grid .translated-title { font-weight: 600; margin-bottom: 6px; }
 
 a.btn { display: inline-block; text-decoration: none; }
 .description { white-space: pre-line; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; }
