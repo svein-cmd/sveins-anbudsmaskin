@@ -466,33 +466,6 @@ function renderDetails() {
   panel.replaceChildren(header, facts, grid);
 }
 
-// ---------- Search profile ----------
-
-function renderWords(id, words, kind) {
-  document.getElementById(id).replaceChildren(...words.map((word) => {
-    const tag = el('span', 'tag word', word);
-    tag.dataset.kind = kind;
-    return tag;
-  }));
-}
-
-// ---------- Email settings ----------
-
-function renderEmailSettings() {
-  const { emailFrequency = 'daily', emailDay = '1' } = Store.settings();
-  $('email-frequency').value = emailFrequency;
-  $('email-day').value = emailDay;
-  $('email-day-label').hidden = emailFrequency !== 'weekly';
-}
-
-function saveEmailSettings() {
-  $('email-day-label').hidden = $('email-frequency').value !== 'weekly';
-  Store.saveSettings({ emailFrequency: $('email-frequency').value, emailDay: $('email-day').value });
-}
-
-$('email-frequency').addEventListener('change', saveEmailSettings);
-$('email-day').addEventListener('change', saveEmailSettings);
-
 // ---------- Navigation ----------
 
 function showPage(page) {
@@ -541,7 +514,7 @@ function showData() {
     const first = sortedColumn('bidding')[0] || tenders[0];
     selectedId = first ? first.id : null;
   }
-  renderEmailSettings();
+  Profile.render();
   renderBoard();
   renderDetails();
 }
@@ -660,7 +633,5 @@ async function init() {
 
 Store.onStatus(showSaveStatus);
 createColumns();
-renderWords('words-included', SAMPLE_PROFILE.included, 'included');
-renderWords('words-excluded', SAMPLE_PROFILE.excluded, 'excluded');
-renderWords('words-cpv', SAMPLE_PROFILE.cpv, 'cpv');
+Profile.init();
 init();

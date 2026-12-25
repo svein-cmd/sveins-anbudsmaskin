@@ -24,7 +24,8 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 - Utlogging skal bare glemme tokenet i denne appen. Ikke kall `revoke` slik Task Manager
   gjør, for det kan også trekke tilbake tilgangen til den andre appen.
 - Data lagres i et eget Google Sheet, «Svein's Anbudsmaskin – Data», på den private kontoen.
-  Fanen `MineData` har én rad per anbud, og `Innstillinger` én rad per valg. Ikke legg konfidensiell
+  Fanen `MineData` har én rad per anbud, og `Innstillinger` én rad per valg,
+  der søkeprofilen ligger som lister. Ikke legg konfidensiell
   informasjon fra Basis der (for eksempel priser, tilbudstekst eller kundedata).
 - Google Apps Script henter anbud hver morgen, skriver til arket og sender e-post.
 - API-nøkler, søkeprofil og anbudsdata skal aldri ligge i repoet eller på nettsiden.

@@ -19,11 +19,15 @@ const Store = (() => {
     MineData: ['id', 'status', 'order', 'result', 'notes', 'checklist', 'removed'],
     Innstillinger: ['navn', 'verdi'],
   };
+  // The search profile is saved as lists in "Innstillinger": { name in the app: name in the sheet }
+  const PROFILE_NAMES = {
+    websites: 'nettsider', included: 'nokkelord', excluded: 'utelukk', cpv: 'cpv', countries: 'land',
+  };
   const STATUSES = ['new', 'bidding', 'submitted', 'finished'];
 
   let spreadsheetId = null;
   let userData = {}; // { [tenderId]: { status, order, result, notes, checklist, removed } }
-  let settings = {}; // { sort, emailFrequency, emailDay }
+  let settings = {}; // { sort, emailFrequency, emailDay, and the search profile }
   let pending = emptyChanges(); // not sent yet
   let sending = emptyChanges(); // being sent right now
   let timer = null;
@@ -291,6 +295,22 @@ const Store = (() => {
     saveSettings(changes) {
       settings = { ...settings, ...changes };
       queue('Innstillinger', Object.fromEntries(Object.entries(changes).map(([name, verdi]) => [name, { verdi }])));
+    },
+
+    // The search profile: { websites, included, excluded, cpv, countries }, each a list of texts
+    profile() {
+      return Object.fromEntries(Object.entries(PROFILE_NAMES).map(([key, name]) => {
+        let list = null;
+        try { list = JSON.parse(settings[name]); } catch (err) { /* not set yet */ }
+        if (!Array.isArray(list)) list = key === 'countries' ? ['NOR'] : [];
+        return [key, list.map(String)];
+      }));
+    },
+
+    // changes: { included: [...] }. Only the lists you pass in are changed.
+    saveProfile(changes) {
+      this.saveSettings(Object.fromEntries(Object.entries(changes)
+        .map(([key, list]) => [PROFILE_NAMES[key], JSON.stringify(list)])));
     },
 
     flush,

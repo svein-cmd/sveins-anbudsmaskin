@@ -345,6 +345,24 @@ select {
 .word { padding: 4px 10px; font-size: 13px; background: var(--teal-light); color: var(--teal-dark); }
 .word[data-kind="excluded"] { background: #fdecea; color: #a93226; }
 .word[data-kind="cpv"] { background: #e8eef7; color: #38588a; }
+.word[data-kind="websites"] { background: var(--bg); color: var(--ink); }
+.word { overflow-wrap: anywhere; }
+.word-remove {
+  margin-left: 6px;
+  padding: 0 3px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  color: inherit;
+  cursor: pointer;
+}
+.word-remove:hover { color: #c0392b; }
+.chip:hover { border-color: var(--teal); color: var(--teal-dark); }
+.form-message { margin: 0; font-size: 13px; color: #a93226; }
+.form-message:empty { display: none; }
+.countries { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .check { display: flex; align-items: center; gap: 8px; }
 .check input { accent-color: var(--teal); width: 16px; height: 16px; }
 
