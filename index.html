@@ -6,7 +6,7 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body data-screen="loading">
   <!-- Shown while loading -->
@@ -97,15 +97,50 @@
         <section class="panel wide">
           <div class="panel-header">
             <h2>Nettsider</h2>
-            <button type="button" class="btn btn-primary btn-small" disabled title="Kommer i neste del av fase 4">Analyser nettsider</button>
+            <button type="button" class="btn btn-primary btn-small" id="analyze">Analyser nettsider</button>
           </div>
-          <p class="hint">Legg inn nettsidene til bedriften. Snart kan appen lese dem og foreslå søkeord. Ingenting brukes før du har godkjent det.</p>
+          <p class="hint">Legg inn nettsidene til bedriften. Appen kan lese dem og foreslå søkeord med AI. Du ser prisen før noe koster penger, og ingenting brukes før du har godkjent det.</p>
           <div class="tags" id="websites-list"></div>
           <form class="inline-form" id="websites-form">
             <input type="text" id="websites-input" placeholder="www.dinbedrift.no" aria-label="Ny nettadresse" autocomplete="off">
             <button type="submit" class="btn btn-secondary">Legg til</button>
           </form>
           <p class="form-message" id="websites-message" role="alert"></p>
+
+          <div class="analysis-line">
+            <span class="spinner spinner-small" id="analysis-spinner" hidden></span>
+            <p class="analysis-status" id="analysis-status" role="status"></p>
+            <button type="button" class="link-btn" id="script-change" hidden>Endre kobling til Apps Script</button>
+          </div>
+          <form class="analysis-box" id="script-setup" hidden>
+            <label class="field-label" for="script-url">Adressen til Apps Script</label>
+            <div class="inline-form">
+              <input type="text" id="script-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+              <button type="submit" class="btn btn-primary" id="script-save">Test og lagre</button>
+            </div>
+            <p class="hint"><a href="https://github.com/svein-cmd/sveins-anbudsmaskin/blob/main/docs/fase-4.md" target="_blank" rel="noopener">Slik setter du det opp, steg for steg</a></p>
+          </form>
+          <div class="analysis-box" id="analysis-confirm" hidden>
+            <p><strong id="analysis-cost"></strong></p>
+            <details>
+              <summary>Se hvilke sider som ble lest</summary>
+              <ul id="analysis-pages"></ul>
+            </details>
+            <div class="analysis-actions">
+              <button type="button" class="btn btn-primary" id="analysis-start">Start analysen</button>
+              <button type="button" class="btn btn-secondary" id="analysis-cancel">Avbryt</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel wide" id="suggestions" hidden>
+          <div class="panel-header">
+            <h2>Forslag fra AI</h2>
+            <button type="button" class="btn btn-secondary btn-small" id="suggestions-reject">Avvis resten</button>
+          </div>
+          <p class="hint">Godkjenn det som passer, og avvis resten. Du kan endre ordet før du godkjenner det.</p>
+          <p class="form-message" id="suggestions-message" role="alert"></p>
+          <div class="suggestion-groups" id="suggestion-groups"></div>
         </section>
         <section class="panel">
           <div class="panel-header"><h2>Nøkkelord</h2></div>
@@ -201,12 +236,14 @@
   </dialog>
 
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="vendor/Sortable.min.js?v=5"></script>
-  <script src="js/sample-data.js?v=5"></script>
-  <script src="js/config.js?v=5"></script>
-  <script src="js/auth.js?v=5"></script>
-  <script src="js/storage.js?v=5"></script>
-  <script src="js/profile.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="vendor/Sortable.min.js?v=6"></script>
+  <script src="js/sample-data.js?v=6"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/auth.js?v=6"></script>
+  <script src="js/storage.js?v=6"></script>
+  <script src="js/cpv.js?v=6"></script>
+  <script src="js/profile.js?v=6"></script>
+  <script src="js/analysis.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>
