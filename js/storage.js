@@ -5,8 +5,8 @@
 // That way new fetches can never overwrite what you have written.
 
 const Store = (() => {
-  const KEY = 'am.userData'; // { [tenderId]: { status, order, result, notes, checklist } }
-  const SETTINGS_KEY = 'am.settings'; // { sort }
+  const KEY = 'am.userData'; // { [tenderId]: { status, order, result, notes, checklist, removed } }
+  const SETTINGS_KEY = 'am.settings'; // { sort, emailFrequency, emailDay }
 
   function read(key) {
     try {
@@ -18,7 +18,8 @@ const Store = (() => {
   }
 
   return {
-    // Returns every tender with your own data added
+    // Returns every tender with your own data added. Removed tenders are only marked as removed,
+    // so the next fetch does not bring them back as new.
     async load() {
       const userData = read(KEY);
       return SAMPLE_TENDERS.map((tender) => ({
@@ -28,7 +29,7 @@ const Store = (() => {
         ...tender,
         checklist: tender.checklist.map((text) => ({ text, done: false })),
         ...userData[tender.id],
-      }));
+      })).filter((tender) => !tender.removed);
     },
 
     // changes: { [tenderId]: { field: value } }. Reads first, so changes from another tab are kept.
@@ -41,7 +42,8 @@ const Store = (() => {
     },
 
     loadSettings: () => read(SETTINGS_KEY),
-    saveSettings: (settings) => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)),
+    // Only changes the settings you pass in
+    saveSettings: (changes) => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...read(SETTINGS_KEY), ...changes })),
 
     async reset() {
       localStorage.removeItem(KEY);

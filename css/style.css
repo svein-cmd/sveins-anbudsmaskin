@@ -408,6 +408,27 @@ body:not([data-screen="signin"]) .signin-screen { display: none; }
 .dialog-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
 .dialog-choices .btn { flex: 1; }
 
+/* Remove button on finished cards */
+.card-list li { position: relative; }
+.card-remove { position: absolute; top: 8px; right: 6px; font-size: 16px; padding: 2px 5px; }
+.card-list[data-status="finished"] .card { padding-right: 30px; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 10;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(29, 43, 54, 0.3);
+}
+.toast .link-btn { margin-left: 8px; font-weight: 700; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }

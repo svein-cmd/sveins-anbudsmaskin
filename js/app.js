@@ -157,6 +157,14 @@ function createCard(tender) {
     open();
   });
   item.append(card);
+  if (tender.status === 'finished') {
+    const remove = el('button', 'icon-btn card-remove', '×');
+    remove.type = 'button';
+    remove.title = 'Fjern fra tavlen';
+    remove.setAttribute('aria-label', `Fjern «${tender.title}» fra tavlen`);
+    remove.addEventListener('click', () => removeTender(tender.id));
+    item.append(remove);
+  }
   return item;
 }
 
@@ -260,6 +268,36 @@ async function moveTender(id, status, beforeId = null) {
   await saveChanges(changes);
   renderBoard();
   renderDetails();
+}
+
+// ---------- Removing finished tenders ----------
+
+let toastTimer = null;
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
+}
+
+async function removeTender(id) {
+  const tender = findTender(id);
+  if (!(await saveChanges({ [id]: { removed: true } }))) return;
+  tenders = tenders.filter((t) => t !== tender);
+  if (selectedId === id) selectedId = null;
+  renderBoard();
+  renderDetails();
+
+  $('toast-text').textContent = `Fjernet «${tender.title}».`;
+  $('toast-undo').onclick = async () => {
+    hideToast();
+    tenders.push(tender);
+    await saveChanges({ [id]: { removed: false } });
+    renderBoard();
+    selectTender(id);
+  };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 10000);
 }
 
 function handleDrop(event) {
@@ -384,6 +422,10 @@ function renderDetails() {
       await saveChanges({ [tender.id]: { result } });
       renderBoard();
     }));
+    const remove = el('button', 'btn btn-secondary btn-small', 'Fjern fra tavlen');
+    remove.type = 'button';
+    remove.addEventListener('click', () => removeTender(tender.id));
+    actions.append(remove);
   }
   header.append(titles, actions);
 
@@ -428,6 +470,29 @@ function renderWords(id, words, kind) {
     return tag;
   }));
 }
+
+// ---------- Email settings ----------
+
+function renderEmailSettings() {
+  const { emailFrequency = 'daily', emailDay = '1' } = Store.loadSettings();
+  $('email-frequency').value = emailFrequency;
+  $('email-day').value = emailDay;
+  $('email-day-label').hidden = emailFrequency !== 'weekly';
+  $('email-status').textContent = '';
+}
+
+function saveEmailSettings() {
+  $('email-day-label').hidden = $('email-frequency').value !== 'weekly';
+  try {
+    Store.saveSettings({ emailFrequency: $('email-frequency').value, emailDay: $('email-day').value });
+    $('email-status').textContent = 'Lagret ✓';
+  } catch (err) {
+    $('email-status').textContent = 'Ikke lagret';
+  }
+}
+
+$('email-frequency').addEventListener('change', saveEmailSettings);
+$('email-day').addEventListener('change', saveEmailSettings);
 
 // ---------- Navigation ----------
 
@@ -479,6 +544,7 @@ $('clear-filters').addEventListener('click', () => {
 });
 $('reset-demo').addEventListener('click', async () => {
   if (!window.confirm('Vil du slette alle endringene dine i demoen og starte på nytt?')) return;
+  hideToast();
   await Store.reset();
   await start();
 });
@@ -486,6 +552,7 @@ $('reset-demo').addEventListener('click', async () => {
 async function start() {
   tenders = await Store.load();
   setSort(Store.loadSettings().sort);
+  renderEmailSettings();
   const first = sortedColumn('bidding')[0] || tenders[0];
   selectedId = first ? first.id : null;
   renderBoard();
