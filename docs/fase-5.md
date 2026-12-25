@@ -30,6 +30,8 @@ Koden åpner bare arket til Anbudsmaskin.
   tvil, vises anbudet uten TED-lenke heller enn med feil lenke.
 - **Dine kort:** anbud du har flyttet, notert på eller fjernet, røres aldri. Urørte anbud i «Nye»
   forsvinner når fristen er ute eller konkurransen er lukket.
+- **Tempo:** TED avviser oss når vi spør for ofte. Koden spør derfor ett søk om gangen, og venter og prøver
+  igjen i opptil tre minutter.
 - **Feil:** svarer ikke en kilde, står det øverst på tavlen, og anbudene derfra beholdes til neste gang.
 
 ## Poeng (0 til 100)
