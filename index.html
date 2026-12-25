@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Svein's Anbudsmaskin</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
+  <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
+  <link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body data-screen="signin">
+  <!-- Sign-in. Real Google sign-in comes in phase 3. -->
+  <main class="signin-screen">
+    <div class="signin-card">
+      <img src="assets/logo-icon.svg" alt="">
+      <h1>Svein's Anbudsmaskin</h1>
+      <p class="brand-tagline">Finn det. Vurder det. Vinn det.</p>
+      <p>Dette er en demo med oppdiktede anbud. Innlogging med Google kommer i fase 3.</p>
+      <button type="button" class="btn btn-primary btn-large" id="open-demo">Åpne demo</button>
+    </div>
+  </main>
+
+  <div class="app-view">
+    <header class="app-header">
+      <nav class="main-nav" aria-label="Hovedmeny">
+        <button type="button" class="nav-btn" data-page="board" aria-current="page">Tavle</button>
+        <button type="button" class="nav-btn" data-page="profile">Søkeprofil</button>
+      </nav>
+      <div class="brand">
+        <img src="assets/logo-icon.svg" alt="" class="brand-logo">
+        <div class="brand-text">
+          <h1 class="brand-title">Svein's Anbudsmaskin</h1>
+          <p class="brand-tagline">Finn det. Vurder det. Vinn det.</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" id="signout">Logg ut</button>
+      </div>
+    </header>
+    <div class="demo-banner">Demo med oppdiktede anbud. Grå felt og knapper kommer i senere faser, og ingenting lagres.</div>
+
+    <!-- Page: board -->
+    <main class="app-main" id="page-board">
+      <div class="toolbar">
+        <input type="search" placeholder="Søk i anbud…" aria-label="Søk i anbud" disabled>
+        <select aria-label="Land" disabled><option>Alle land</option></select>
+        <select aria-label="Verdi" disabled><option>Alle verdier</option></select>
+        <select aria-label="Sortering" disabled><option>Sorter: Poeng</option></select>
+        <span class="last-fetched">Sist hentet: ikke koblet til ennå</span>
+      </div>
+
+      <section class="board" id="board" aria-label="Anbudstavle"></section>
+
+      <section class="panel" id="details" aria-label="Detaljer" aria-live="polite"></section>
+    </main>
+
+    <!-- Page: search profile -->
+    <main class="app-main" id="page-profile" hidden>
+      <div class="profile-grid">
+        <section class="panel wide">
+          <div class="panel-header"><h2>Nettsider</h2></div>
+          <p class="hint">Legg inn nettsiden til bedriften. Appen finner tjenestene dere leverer og foreslår søkeord. Ingenting brukes før du har godkjent det.</p>
+          <div class="inline-form">
+            <input type="url" placeholder="https://www.dinbedrift.no" aria-label="Nettadresse" disabled>
+            <button type="button" class="btn btn-primary" disabled>Analyser nettside</button>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-header"><h2>Nøkkelord</h2></div>
+          <p class="hint">Gir poeng når de finnes i et anbud.</p>
+          <div class="tags" id="words-included"></div>
+          <div class="inline-form">
+            <input type="text" placeholder="Nytt nøkkelord…" aria-label="Nytt nøkkelord" disabled>
+            <button type="button" class="btn btn-secondary" disabled>Legg til</button>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-header"><h2>Ord som utelukkes</h2></div>
+          <p class="hint">Anbud med disse ordene tas ikke med.</p>
+          <div class="tags" id="words-excluded"></div>
+          <div class="inline-form">
+            <input type="text" placeholder="Nytt ord…" aria-label="Nytt ord som utelukkes" disabled>
+            <button type="button" class="btn btn-secondary" disabled>Legg til</button>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-header"><h2>CPV-koder</h2></div>
+          <p class="hint">EUs kategorier for anbud.</p>
+          <div class="tags" id="words-cpv"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-header"><h2>Land</h2></div>
+          <label class="check"><input type="checkbox" checked disabled> Norge</label>
+          <label class="check"><input type="checkbox" disabled> Resten av Europa</label>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/sample-data.js?v=1"></script>
+  <script src="js/app.js?v=1"></script>
+</body>
+</html>

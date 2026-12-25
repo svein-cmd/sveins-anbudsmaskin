@@ -20,7 +20,7 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 - Data lagres i et eget Google Sheet på den kontoen.
 - Google Apps Script henter anbud hver morgen, skriver til arket og sender e-post.
 - API-nøkler, søkeprofil og anbudsdata skal aldri ligge i repoet eller på nettsiden.
-  Repoet er privat nå, men kan bli offentlig for å bruke gratis GitHub Pages.
+  Repoet skal være offentlig, fordi vi bruker gratis GitHub Pages.
 
 ## Søkeprofil
 
@@ -42,7 +42,10 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 
 ## Kanban-tavle
 
-- Kolonner: Nye, Vurderes, Skal by, Levert, Vunnet, Tapt, Ikke aktuelt.
+- Fire kolonner fra venstre: Nye, Skal by, Levert, Ferdig.
+- Kort i Ferdig har et resultat: Vunnet, Tapt eller Ikke aktuelt.
+- Detaljer for valgt kort vises i et panel i full bredde under tavlen.
+- Utseendet følger Task Manager (farger, katt, kort og paneler).
 - Dra kort fritt mellom kolonnene, som i Task Manager.
 - Klikk på et kort for detaljer, egne notater og sjekkliste. Lagres automatisk.
 - Nye hentinger skal aldri flytte kort eller overskrive notatene mine.
@@ -51,7 +54,7 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 ## Varsling
 
 - Én e-post hver morgen med nye treff, best først. Ingen e-post uten treff.
-- Varsel 7 og 2 dager før frist for anbud i «Vurderes» og «Skal by».
+- Varsel 7 og 2 dager før frist for anbud i «Skal by».
 - Si fra hvis en datakilde feiler, så jeg ikke tror at det er null treff.
 
 ## Faser
@@ -66,3 +69,8 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 
 Senere: AI-sammendrag og vurdering, lesing av konkurransedokumenter, hjelp til tilbudstekst,
 kobling til Task Manager og flere brukere.
+
+## Versjonsnummer
+
+`index.html` laster CSS og JS med et versjonsnummer (`?v=1`). Øk det alle steder ved hver
+endring i CSS eller JS, så nettleseren ikke bruker gamle filer.

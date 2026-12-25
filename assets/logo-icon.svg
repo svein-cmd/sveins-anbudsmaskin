@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 580" role="img" aria-label="Svein's Anbudsmaskin">
+  <!-- Ears and head, same cat as in Task Manager -->
+  <path d="M43 190 63 28Q68 8 86 20L190 124H254L358 20Q376 8 381 28L401 190Q414 214 414 244V402Q414 514 302 514H142Q30 514 30 402V244Q30 214 43 190Z" fill="#1f8a99"/>
+  <path d="M101 66 153 124H132Q110 124 91 133Z" fill="#f7a07c"/>
+  <path d="M343 66 291 124H312Q334 124 353 133Z" fill="#f7a07c"/>
+  <!-- Left eye -->
+  <ellipse cx="146" cy="282" rx="42" ry="45" fill="#fff"/>
+  <ellipse cx="152" cy="288" rx="13" ry="29" fill="#1d2b36"/>
+  <circle cx="159" cy="272" r="7" fill="#fff"/>
+  <!-- Whiskers, nose and mouth -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 340 126 353M49 375 126 372M59 410 126 391" stroke="#dff0f2" stroke-width="7"/>
+    <path d="M176 388Q200 414 222 376 244 414 268 388" stroke="#1d2b36" stroke-width="10"/>
+  </g>
+  <path d="M203 350H241Q246 352 242 357L222 379 202 357Q198 352 203 350Z" fill="#f7a07c"/>
+  <!-- Magnifying glass over the right eye: the cat is looking for tenders -->
+  <path d="M366 366 454 490" stroke="#fff" stroke-width="58" stroke-linecap="round"/>
+  <path d="M366 366 454 490" stroke="#f28c38" stroke-width="36" stroke-linecap="round"/>
+  <circle cx="308" cy="284" r="92" fill="#fff" stroke="#f28c38" stroke-width="24"/>
+  <ellipse cx="314" cy="290" rx="24" ry="50" fill="#1d2b36"/>
+  <circle cx="326" cy="264" r="12" fill="#fff"/>
+</svg>
