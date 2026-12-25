@@ -1,6 +1,6 @@
 # Fase 1: utseende med eksempeldata
 
-**Status:** Bygget på branchen `feature/layout`. Venter på at Svein ser over.
+**Status:** Slått sammen med `main`. Legges ut på GitHub Pages.
 
 Målet er å se og klikke seg rundt i appen før vi kobler på ekte data. Ingenting lagres.
 
