@@ -6,7 +6,7 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=10">
+  <link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body data-screen="loading">
   <!-- Shown while loading -->
@@ -211,7 +211,9 @@
               </select>
             </label>
           </div>
-          <p class="hint">Du får bare e-post når det er nye treff. Varsler om frister for anbud i «Skal by» kommer uansett, 7 og 2 dager før. Valget lagres nå, men selve e-postene kommer i fase 6.</p>
+          <p class="hint">Du får bare e-post når det er nye treff. Varsler om frister for anbud i «Skal by» kommer uansett, 7 og 2 dager før. Du får også beskjed hvis en kilde har feilet i et døgn.</p>
+          <button type="button" class="btn btn-secondary btn-small" id="email-test">Send prøve-e-post</button>
+          <p class="hint" id="email-message" role="status"></p>
         </section>
       </div>
     </main>
@@ -243,15 +245,15 @@
   </dialog>
 
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="vendor/Sortable.min.js?v=10"></script>
-  <script src="js/config.js?v=10"></script>
-  <script src="js/auth.js?v=10"></script>
-  <script src="js/storage.js?v=10"></script>
-  <script src="js/script-api.js?v=10"></script>
-  <script src="js/cpv.js?v=10"></script>
-  <script src="js/profile.js?v=10"></script>
-  <script src="js/analysis.js?v=10"></script>
-  <script src="js/resize.js?v=10"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="vendor/Sortable.min.js?v=11"></script>
+  <script src="js/config.js?v=11"></script>
+  <script src="js/auth.js?v=11"></script>
+  <script src="js/storage.js?v=11"></script>
+  <script src="js/script-api.js?v=11"></script>
+  <script src="js/cpv.js?v=11"></script>
+  <script src="js/profile.js?v=11"></script>
+  <script src="js/analysis.js?v=11"></script>
+  <script src="js/resize.js?v=11"></script>
+  <script src="js/app.js?v=11"></script>
 </body>
 </html>
