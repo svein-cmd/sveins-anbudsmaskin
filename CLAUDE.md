@@ -23,7 +23,8 @@ uklarheter er avklart og Svein har sagt ja til en plan.
   `https://svein-cmd.github.io`, så adressen er allerede godkjent der.
 - Utlogging skal bare glemme tokenet i denne appen. Ikke kall `revoke` slik Task Manager
   gjør, for det kan også trekke tilbake tilgangen til den andre appen.
-- Data lagres i et eget Google Sheet på den private kontoen. Ikke legg konfidensiell
+- Data lagres i et eget Google Sheet, «Svein's Anbudsmaskin – Data», på den private kontoen.
+  Fanen `MineData` har én rad per anbud, og `Innstillinger` én rad per valg. Ikke legg konfidensiell
   informasjon fra Basis der (for eksempel priser, tilbudstekst eller kundedata).
 - Google Apps Script henter anbud hver morgen, skriver til arket og sender e-post.
 - API-nøkler, søkeprofil og anbudsdata skal aldri ligge i repoet eller på nettsiden.
@@ -50,7 +51,8 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 ## Kanban-tavle
 
 - Fire kolonner fra venstre: Nye, Skal by, Levert, Ferdig.
-- Kort i Ferdig har et resultat: Vunnet, Tapt eller Ikke aktuelt.
+- Kort i Ferdig har et resultat: Vunnet, Tapt eller Ikke aktuelt. De kan fjernes fra tavlen,
+  med mulighet for å angre. Fjernede anbud skal ikke komme tilbake ved neste henting.
 - Detaljer for valgt kort vises i et panel i full bredde under tavlen.
 - Utseendet følger Task Manager (farger, katt, kort og paneler).
 - Dra kort fritt mellom kolonnene, som i Task Manager.
@@ -60,8 +62,10 @@ uklarheter er avklart og Svein har sagt ja til en plan.
 
 ## Varsling
 
-- Én e-post hver morgen med nye treff, best først. Ingen e-post uten treff.
-- Varsel 7 og 2 dager før frist for anbud i «Skal by».
+- E-post med nye treff siden forrige e-post, best først. Ingen e-post uten treff.
+- Jeg velger i Søkeprofil hvor ofte: hver dag, hver onsdag, eller hver uke på valgt ukedag.
+  Anbud hentes uansett hver morgen.
+- Varsel 7 og 2 dager før frist for anbud i «Skal by», uansett valgt hyppighet.
 - Si fra hvis en datakilde feiler, så jeg ikke tror at det er null treff.
 
 ## Faser

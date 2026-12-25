@@ -67,17 +67,27 @@ function resultTag(result) {
 // ---------- Saving ----------
 
 // Update tenders on screen and in storage. changes: { [id]: { field: value } }
-async function saveChanges(changes) {
+function saveChanges(changes) {
   Object.entries(changes).forEach(([id, fields]) => Object.assign(findTender(id), fields));
-  try {
-    await Store.save(changes);
-    $('error-banner').hidden = true;
-    return true;
-  } catch (err) {
-    $('error-banner').textContent = 'Endringen ble ikke lagret. Nettleseren tillater ikke lagring, eller lageret er fullt.';
-    $('error-banner').hidden = false;
-    return false;
+  Store.save(changes);
+}
+
+let lastSaveError = null;
+
+// Shows in the header whether your changes have reached Google Sheets
+function showSaveStatus(state, err = null) {
+  lastSaveError = err;
+  const signedOut = err instanceof Auth.AuthError;
+  let text = { saving: 'Lagrer…', saved: 'Lagret ✓' }[state];
+  if (state === 'error') {
+    if (!navigator.onLine) text = 'Uten nett. Lagres når du er tilbake.';
+    else text = signedOut ? 'Ikke lagret. Innloggingen er utløpt.' : 'Ikke lagret.';
   }
+  $('sync-status').classList.toggle('is-error', state === 'error');
+  $('sync-status').title = err ? err.message : '';
+  $('sync-text').textContent = text;
+  $('sync-retry').hidden = state !== 'error' || !navigator.onLine;
+  $('sync-retry').textContent = signedOut ? 'Logg inn igjen' : 'Prøv igjen';
 }
 
 // ---------- Search, filters and sorting ----------
@@ -157,6 +167,14 @@ function createCard(tender) {
     open();
   });
   item.append(card);
+  if (tender.status === 'finished') {
+    const remove = el('button', 'icon-btn card-remove', '×');
+    remove.type = 'button';
+    remove.title = 'Fjern fra tavlen';
+    remove.setAttribute('aria-label', `Fjern «${tender.title}» fra tavlen`);
+    remove.addEventListener('click', () => removeTender(tender.id));
+    item.append(remove);
+  }
   return item;
 }
 
@@ -257,9 +275,39 @@ async function moveTender(id, status, beforeId = null) {
     ids.forEach((otherId, i) => { changes[otherId] = { order: i }; });
   }
   changes[id] = { ...changes[id], status, result };
-  await saveChanges(changes);
+  saveChanges(changes);
   renderBoard();
   renderDetails();
+}
+
+// ---------- Removing finished tenders ----------
+
+let toastTimer = null;
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
+}
+
+function removeTender(id) {
+  const tender = findTender(id);
+  saveChanges({ [id]: { removed: true } });
+  tenders = tenders.filter((t) => t !== tender);
+  if (selectedId === id) selectedId = null;
+  renderBoard();
+  renderDetails();
+
+  $('toast-text').textContent = `Fjernet «${tender.title}».`;
+  $('toast-undo').onclick = () => {
+    hideToast();
+    tenders.push(tender);
+    saveChanges({ [id]: { removed: false } });
+    renderBoard();
+    selectTender(id);
+  };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 10000);
 }
 
 function handleDrop(event) {
@@ -269,7 +317,7 @@ function handleDrop(event) {
 }
 
 function saveSort() {
-  try { Store.saveSettings({ sort: sortBy }); } catch (err) { /* only a preference, not important */ }
+  Store.saveSettings({ sort: sortBy });
 }
 
 // ---------- Details ----------
@@ -292,21 +340,16 @@ function createSelect(label, options, value, onChange) {
 
 function createNotes(tender) {
   const box = el('div');
-  const label = el('label', 'field-label', 'Mine notater ');
+  const label = el('label', 'field-label', 'Mine notater');
   label.htmlFor = 'notes';
   label.style.display = 'block';
-  const status = el('span', 'save-status');
-  status.setAttribute('aria-live', 'polite');
-  label.append(status);
   const textarea = el('textarea');
   textarea.id = 'notes';
   textarea.rows = 7;
+  textarea.maxLength = 40000; // a cell in Google Sheets has room for 50 000 characters
   textarea.placeholder = 'Skriv egne notater…';
   textarea.value = tender.notes;
-  textarea.addEventListener('input', async () => {
-    const saved = await saveChanges({ [tender.id]: { notes: textarea.value } });
-    status.textContent = saved ? 'Lagret ✓' : '';
-  });
+  textarea.addEventListener('input', () => saveChanges({ [tender.id]: { notes: textarea.value } }));
   box.append(label, textarea);
   return box;
 }
@@ -380,10 +423,14 @@ function renderDetails() {
   const actions = el('div', 'detail-actions');
   actions.append(createSelect('Kolonne', COLUMNS.map((c) => [c.status, c.name]), tender.status, (status) => moveTender(tender.id, status)));
   if (tender.status === 'finished') {
-    actions.append(createSelect('Resultat', RESULTS.map((r) => [r, r]), tender.result, async (result) => {
-      await saveChanges({ [tender.id]: { result } });
+    actions.append(createSelect('Resultat', RESULTS.map((r) => [r, r]), tender.result, (result) => {
+      saveChanges({ [tender.id]: { result } });
       renderBoard();
     }));
+    const remove = el('button', 'btn btn-secondary btn-small', 'Fjern fra tavlen');
+    remove.type = 'button';
+    remove.addEventListener('click', () => removeTender(tender.id));
+    actions.append(remove);
   }
   header.append(titles, actions);
 
@@ -429,6 +476,23 @@ function renderWords(id, words, kind) {
   }));
 }
 
+// ---------- Email settings ----------
+
+function renderEmailSettings() {
+  const { emailFrequency = 'daily', emailDay = '1' } = Store.settings();
+  $('email-frequency').value = emailFrequency;
+  $('email-day').value = emailDay;
+  $('email-day-label').hidden = emailFrequency !== 'weekly';
+}
+
+function saveEmailSettings() {
+  $('email-day-label').hidden = $('email-frequency').value !== 'weekly';
+  Store.saveSettings({ emailFrequency: $('email-frequency').value, emailDay: $('email-day').value });
+}
+
+$('email-frequency').addEventListener('change', saveEmailSettings);
+$('email-day').addEventListener('change', saveEmailSettings);
+
 // ---------- Navigation ----------
 
 function showPage(page) {
@@ -443,14 +507,6 @@ function showPage(page) {
 document.querySelectorAll('.nav-btn').forEach((button) => {
   button.addEventListener('click', () => showPage(button.dataset.page));
 });
-document.getElementById('open-demo').addEventListener('click', () => {
-  document.body.dataset.screen = 'app';
-  showPage('board');
-});
-document.getElementById('signout').addEventListener('click', () => {
-  document.body.dataset.screen = 'signin';
-});
-
 // ---------- Start ----------
 
 $('search').addEventListener('input', renderBoard);
@@ -477,23 +533,134 @@ $('clear-filters').addEventListener('click', () => {
   renderBoard();
   $('search').focus();
 });
-$('reset-demo').addEventListener('click', async () => {
-  if (!window.confirm('Vil du slette alle endringene dine i demoen og starte på nytt?')) return;
-  await Store.reset();
-  await start();
-});
-
-async function start() {
-  tenders = await Store.load();
-  setSort(Store.loadSettings().sort);
-  const first = sortedColumn('bidding')[0] || tenders[0];
-  selectedId = first ? first.id : null;
+// Show the data from storage. Used at start and when changes come from another device.
+function showData() {
+  tenders = Store.tenders();
+  setSort(Store.settings().sort);
+  if (!findTender(selectedId)) {
+    const first = sortedColumn('bidding')[0] || tenders[0];
+    selectedId = first ? first.id : null;
+  }
+  renderEmailSettings();
   renderBoard();
   renderDetails();
 }
 
+// Screens: 'loading', 'signin', 'error' and 'app'
+function showScreen(name, message = '') {
+  document.body.dataset.screen = name;
+  if (name === 'loading') $('loading-text').textContent = message || 'Laster…';
+  if (name === 'error') $('error-text').textContent = message;
+  $('signin-error').textContent = name === 'signin' ? message : '';
+  $('signin-error').hidden = !$('signin-error').textContent;
+}
+
+const OFFLINE_MESSAGE = 'Du er uten nett. Koble til og prøv igjen.';
+
+async function openApp() {
+  showScreen('loading', 'Henter dataene dine fra Google Sheets…');
+  try {
+    await Store.connect();
+    const email = await Store.whoAmI();
+    Auth.rememberEmail(email);
+    $('user-email').textContent = email;
+  } catch (err) {
+    console.error(err);
+    if (err instanceof Auth.AuthError) showScreen('signin', 'Du må logge inn på nytt.');
+    else showScreen('error', navigator.onLine ? `Fikk ikke hentet dataene fra Google Sheets. (${err.message})` : OFFLINE_MESSAGE);
+    return;
+  }
+  $('sheet-link').href = Store.spreadsheetUrl();
+  lastRefresh = Date.now();
+  showData();
+  showPage('board');
+  showScreen('app');
+}
+
+$('signin').addEventListener('click', async () => {
+  try {
+    await Auth.signIn();
+  } catch (err) {
+    showScreen('signin', err.message);
+    return;
+  }
+  openApp();
+});
+
+$('signout').addEventListener('click', () => {
+  if (Store.hasUnsaved() && !window.confirm('Noen endringer er ikke lagret ennå og går tapt. Vil du logge ut likevel?')) return;
+  isSigningOut = true;
+  Store.forget();
+  Auth.signOut();
+  window.location.reload();
+});
+
+$('error-retry').addEventListener('click', () => {
+  if (!window.google) window.location.reload(); // Google's sign-in script never loaded
+  else if (Auth.isSignedIn()) openApp();
+  else showScreen('signin');
+});
+
+$('sync-retry').addEventListener('click', async () => {
+  if (lastSaveError instanceof Auth.AuthError) {
+    try {
+      await Auth.signIn(); // from a click, so the browser lets the Google window open
+    } catch (err) {
+      showSaveStatus('error', err);
+      return;
+    }
+  }
+  Store.flush();
+});
+
+window.addEventListener('offline', () => { if (Store.hasUnsaved()) showSaveStatus('error', lastSaveError); });
+window.addEventListener('online', () => {
+  if (!Store.hasUnsaved()) return;
+  if (lastSaveError instanceof Auth.AuthError) showSaveStatus('error', lastSaveError);
+  else Store.flush();
+});
+
+// Save at once when you leave the page, and get changes from other devices when you come back
+let lastRefresh = 0;
+let isSigningOut = false;
+const REFRESH_AFTER_MS = 30 * 1000;
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.body.dataset.screen !== 'app') return;
+  if (document.hidden) {
+    Store.flush();
+    return;
+  }
+  // Not when the sign-in has expired: renewing it needs a click
+  if (!Auth.isSignedIn() || Date.now() - lastRefresh < REFRESH_AFTER_MS) return;
+  lastRefresh = Date.now();
+  try {
+    const updated = await Store.refresh();
+    const isBusy = $('result-dialog').open || Store.hasUnsaved() || document.activeElement.matches('#details input, #details textarea');
+    if (updated && !isBusy) showData();
+  } catch (err) {
+    console.error(err); // keep showing what we have
+  }
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (Store.hasUnsaved() && !isSigningOut) event.preventDefault();
+});
+
+async function init() {
+  try {
+    await Auth.init();
+  } catch (err) {
+    showScreen('error', navigator.onLine ? err.message : OFFLINE_MESSAGE);
+    return;
+  }
+  if (Auth.isSignedIn()) openApp();
+  else showScreen('signin');
+}
+
+Store.onStatus(showSaveStatus);
 createColumns();
-start();
 renderWords('words-included', SAMPLE_PROFILE.included, 'included');
 renderWords('words-excluded', SAMPLE_PROFILE.excluded, 'excluded');
 renderWords('words-cpv', SAMPLE_PROFILE.cpv, 'cpv');
+init();
