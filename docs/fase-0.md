@@ -6,7 +6,7 @@
 - [ ] IT i Basis tillater Claude API til analyse av egne, åpne nettsider
 - [ ] Finne 3–5 anbud som passer for Basis, og et par som ikke gjør det
       (ikke legg listen i repoet)
-- [ ] Velge: offentlig repo med gratis GitHub Pages, eller betalt GitHub og privat repo
+- [x] Velge: offentlig repo med gratis GitHub Pages
 
 - [x] Hente Doffin-nøkkel (produktet «Public») på
       https://dof-notices-prod-api.developer.azure-api.net/

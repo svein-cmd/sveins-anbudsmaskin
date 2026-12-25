@@ -1,6 +1,6 @@
 # Fase 1: utseende med eksempeldata
 
-**Status:** Forslag, venter på ja fra Svein.
+**Status:** Bygget på branchen `feature/layout`. Venter på at Svein ser over.
 
 Målet er å se og klikke seg rundt i appen før vi kobler på ekte data. Ingenting lagres.
 
@@ -10,19 +10,20 @@ Målet er å se og klikke seg rundt i appen før vi kobler på ekte data. Ingent
 
     [katt] Svein's Anbudsmaskin      Tavle | Søkeprofil          Logg ut
     [Søk...] [Land v] [Verdi v] [Sorter: Poeng v]     Sist hentet: i dag 06:40
-    +----------+----------+----------+----------+ +-+-+-+  +--------------+
-    | Nye   12 | Vurderes | Skal by  | Levert   | |V|T|I|  | Detaljer for |
-    | [kort]   | [kort]   | [kort]   | [kort]   | |u|a|k|  | valgt kort   |
-    | [kort]   | [kort]   |          |          | |n|p|k|  |              |
-    +----------+----------+----------+----------+ +-+-+-+  +--------------+
+    +-------------+-------------+-------------+-------------+
+    | Nye         | Skal by     | Levert      | Ferdig      |
+    | [kort]      | [kort]      | [kort]      | [kort]      |
+    +-------------+-------------+-------------+-------------+
+    +-------------------------------------------------------+
+    | Detaljer for valgt kort                               |
+    +-------------------------------------------------------+
 
-- Fire brede kolonner for det som er aktivt. Vunnet, Tapt og Ikke aktuelt er smale striper
-  som åpnes med et klikk.
+- Kort i Ferdig viser resultatet: Vunnet, Tapt eller Ikke aktuelt.
 - Kort: tittel, oppdragsgiver, poeng, verdi eller «Ukjent verdi», frist og kilde.
 - Frist: oransje når det er 7 dager eller mindre igjen, rød ved 2 dager eller mindre.
   Teksten sier alltid hvor mange dager som er igjen, og om fristen gjelder tilbud eller
   forespørsel om å delta.
-- Detaljer åpnes til høyre: beskrivelse, hvorfor det ga treff, lenker til Doffin/TED,
+- Detaljer vises under tavlen i full bredde: beskrivelse, hvorfor det ga treff, lenker til Doffin/TED,
   notater og sjekkliste.
 
 **Søkeprofil**
