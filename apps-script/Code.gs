@@ -314,6 +314,8 @@ const DOFFIN_API = 'https://api.doffin.no/public/v2/search';
 const TED_API = 'https://api.ted.europa.eu/v3/notices/search';
 const TIME_ZONE = 'Europe/Oslo';
 const FETCH_HOUR = 6;
+const MAX_RETRIES = 4; // when a source fails, try again every hour
+const RETRY_AFTER_MS = 60 * 60 * 1000;
 const DAYS_BACK = 60; // everything published in this period is fetched again each time
 const DOFFIN_DAYS_PER_REQUEST = 15; // Doffin gives at most 1000 hits per search
 const MAX_FOREIGN = 1500; // newest first
@@ -345,13 +347,29 @@ function fetchNow(request) {
   if (!ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === 'dailyFetch')) {
     ScriptApp.newTrigger('dailyFetch').timeBased().everyDays(1).atHour(FETCH_HOUR).inTimezone(TIME_ZONE).create();
   }
-  return { status: fetchTenders(id) };
+  return { status: fetchAndRetryLater(id, MAX_RETRIES) };
 }
 
 // Started by Google every morning
 function dailyFetch() {
   const id = secret('SPREADSHEET_ID');
-  if (id) fetchTenders(id);
+  if (id) fetchAndRetryLater(id, MAX_RETRIES);
+}
+
+// Started an hour after a fetch where a source failed
+function retryFetch() {
+  const id = secret('SPREADSHEET_ID');
+  if (id) fetchAndRetryLater(id, Number(secret('RETRIES_LEFT')) || 0);
+}
+
+function fetchAndRetryLater(id, retriesLeft) {
+  const status = fetchTenders(id);
+  ScriptApp.getProjectTriggers().filter((trigger) => trigger.getHandlerFunction() === 'retryFetch').forEach((trigger) => ScriptApp.deleteTrigger(trigger));
+  if (Object.keys(status.errors).length && retriesLeft > 0) {
+    PropertiesService.getScriptProperties().setProperty('RETRIES_LEFT', String(retriesLeft - 1));
+    ScriptApp.newTrigger('retryFetch').timeBased().after(RETRY_AFTER_MS).create();
+  }
+  return status;
 }
 
 function fetchTenders(spreadsheetId) {
@@ -417,7 +435,7 @@ function readJson(source, response) {
   if (code === 200) return JSON.parse(response.getContentText());
   console.error(`${source} ${code}: ${response.getContentText().slice(0, 300)}`);
   if (source === 'Doffin' && (code === 401 || code === 403)) throw new UserError('Doffin godtar ikke nøkkelen. Sjekk DOFFIN_API_KEY i Apps Script.');
-  if (code === 429) throw new UserError(`${source} har for mye å gjøre akkurat nå. Prøv igjen om en stund, eller vent til neste morgen.`);
+  if (code === 429) throw new UserError(`${source} har for mye å gjøre akkurat nå. Skriptet prøver igjen av seg selv om en time.`);
   throw new UserError(`${source} svarte med feil ${code}.`);
 }
 
@@ -481,10 +499,10 @@ const TED_FIELDS = [
 ];
 const tedPeriod = (since) => `form-type=competition AND publication-date>=${since.replace(/-/g, '')}`;
 
-// TED says 429 when it gets too many requests, and Google's servers share addresses with many others.
-// So ask for one page at a time, and wait longer and longer when TED is busy.
+// TED says 429 when it gets too many requests, and everyone who uses Google Apps Script seems to
+// share one limit. So ask for one page at a time, and wait and try again when TED is busy.
 const TED_PAUSE_MS = 1000;
-const TED_WAITS_MS = [5000, 15000, 30000, 60000];
+const TED_WAITS_MS = [5000, 15000, 30000, 30000, 30000, 30000];
 const TED_MAX_MS = 3 * 60 * 1000; // for all TED requests together. Google stops the script after 6 minutes.
 let tedDeadlineMs = 0;
 
