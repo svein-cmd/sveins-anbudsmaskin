@@ -6,19 +6,35 @@
   <title>Svein's Anbudsmaskin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
   <!-- "?v=" is the app version. Bump it on every change to CSS or JS. -->
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
-<body data-screen="signin">
-  <!-- Sign-in. Real Google sign-in comes in phase 3. -->
-  <main class="signin-screen">
+<body data-screen="loading">
+  <!-- Shown while loading -->
+  <section class="screen loading-screen" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loading-text">Laster…</p>
+  </section>
+
+  <!-- Shown when you are not signed in -->
+  <main class="screen signin-screen">
     <div class="signin-card">
       <img src="assets/logo-icon.svg" alt="">
       <h1>Svein's Anbudsmaskin</h1>
       <p class="brand-tagline">Finn det. Vurder det. Vinn det.</p>
-      <p>Dette er en demo med oppdiktede anbud. Innlogging med Google kommer i fase 3.</p>
-      <button type="button" class="btn btn-primary btn-large" id="open-demo">Åpne demo</button>
+      <p>Logg inn med Google-kontoen din for å se tavlen. Dataene dine lagres i et Google-ark i din egen Google Disk.</p>
+      <button type="button" class="btn btn-primary btn-large" id="signin">Logg inn med Google</button>
+      <p class="signin-error" id="signin-error" role="alert" hidden></p>
     </div>
   </main>
+
+  <!-- Shown when your data could not be loaded -->
+  <section class="screen error-screen">
+    <div class="signin-card">
+      <h1>Noe gikk galt</h1>
+      <p id="error-text" role="alert"></p>
+      <button type="button" class="btn btn-primary btn-large" id="error-retry">Prøv igjen</button>
+    </div>
+  </section>
 
   <div class="app-view">
     <header class="app-header">
@@ -34,13 +50,14 @@
         </div>
       </div>
       <div class="header-actions">
+        <div class="sync-status" id="sync-status" aria-live="polite">
+          <span id="sync-text"></span>
+          <button type="button" class="btn btn-secondary btn-small" id="sync-retry" hidden></button>
+        </div>
         <button type="button" class="btn btn-secondary" id="signout">Logg ut</button>
       </div>
     </header>
-    <div class="demo-banner">Demo med oppdiktede anbud. Endringer lagres bare i denne nettleseren.
-      <button type="button" class="link-btn" id="reset-demo">Nullstill demo</button>
-    </div>
-    <div class="error-banner" id="error-banner" role="alert" hidden></div>
+    <div class="demo-banner">Anbudene er oppdiktede frem til fase 5. Det du gjør på tavlen, lagres i Google-arket ditt.</div>
 
     <!-- Page: board -->
     <main class="app-main" id="page-board">
@@ -116,7 +133,6 @@
         <section class="panel wide">
           <div class="panel-header">
             <h2>E-post med nye anbud</h2>
-            <span class="save-status" id="email-status" aria-live="polite"></span>
           </div>
           <div class="toolbar">
             <label class="check">Send
@@ -142,6 +158,11 @@
         </section>
       </div>
     </main>
+
+    <footer class="app-footer">
+      Logget inn som <span id="user-email"></span> ·
+      <a id="sheet-link" href="#" target="_blank" rel="noopener">Åpne dataene i Google Sheets</a>
+    </footer>
   </div>
 
   <!-- Shown after a tender is removed -->
@@ -164,9 +185,12 @@
     </form>
   </dialog>
 
-  <script src="vendor/Sortable.min.js?v=3"></script>
-  <script src="js/sample-data.js?v=3"></script>
-  <script src="js/storage.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <script src="vendor/Sortable.min.js?v=4"></script>
+  <script src="js/sample-data.js?v=4"></script>
+  <script src="js/config.js?v=4"></script>
+  <script src="js/auth.js?v=4"></script>
+  <script src="js/storage.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>
